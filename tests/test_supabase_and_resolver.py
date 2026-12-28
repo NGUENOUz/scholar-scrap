@@ -191,3 +191,140 @@ def test_insert_as_draft_never_overwrites_published_scholarship():
     res = importer.insert_as_draft(cand, "https://campusfrance.org/bourse-eiffel", {})
     assert res is None
 
+
+class _CapturingSupabase:
+    """Faux client Supabase minimal qui capture insert/update et retourne des lignes vides en select."""
+
+    def __init__(self, select_rows=None):
+        self.calls = []
+        self.select_rows = select_rows or []
+
+    def table(self, _name):
+        return _CapturingQuery(self)
+
+
+class _CapturingQuery:
+    def __init__(self, client):
+        self.client = client
+        self._mode = "select"
+        self._payload = None
+
+    def select(self, *_args):
+        self._mode = "select"
+        return self
+
+    def eq(self, *_args):
+        return self
+
+    def limit(self, *_args):
+        return self
+
+    def insert(self, payload):
+        self._mode = "insert"
+        self._payload = payload
+        return self
+
+    def update(self, payload):
+        self._mode = "update"
+        self._payload = payload
+        return self
+
+    def execute(self):
+        if self._mode == "select":
+            return Mock(data=self.client.select_rows)
+        self.client.calls.append((self._mode, self._payload))
+        return Mock(data=[{"id": 99, **(self._payload or {})}])
+
+
+def test_insert_as_draft_payload_for_formation():
+    from src.supabase_sync import SupabaseBourseImporter
+    from src.models import ScholarshipCandidate
+
+    importer = SupabaseBourseImporter.__new__(SupabaseBourseImporter)
+    fake = _CapturingSupabase()
+    importer.client = fake
+
+    cand = ScholarshipCandidate(
+        title="Ausbildung mécanicien automobile",
+        official_link="https://www.ausbildung.de/stellen/test/",
+        source_site="ausbildung_de",
+        discovery_url="https://www.ausbildung.de/aktuelle-ausbildungsplaetze/",
+        snippet="Formation en Allemagne",
+        opportunity_type="formation"
+    )
+    result = importer.insert_as_draft(cand, cand.official_link, {
+        "description": "Formation rémunérée en atelier.",
+        "formation_meta": {"nature": "contrat_formation_remunere", "duree": "3 ans"}
+    })
+    assert result is not None
+    mode, payload = fake.calls[0]
+    assert mode == "insert"
+    assert payload["type_opportunite"] == "formation"
+    assert payload["formation_meta"] == {"nature": "contrat_formation_remunere", "duree": "3 ans"}
+    assert payload["type_financement"] == "Partiellement financé"
+    assert payload["niveau_etudes"] == ["Tous niveaux"]
+    assert payload["pays"] == "Allemagne"
+    assert payload["continent"] == "Europe"
+    assert "emploi_meta" not in payload
+
+
+def test_insert_as_draft_payload_for_emploi():
+    from src.supabase_sync import SupabaseBourseImporter
+    from src.models import ScholarshipCandidate
+
+    importer = SupabaseBourseImporter.__new__(SupabaseBourseImporter)
+    fake = _CapturingSupabase()
+    importer.client = fake
+
+    cand = ScholarshipCandidate(
+        title="Développeur Python",
+        official_link="https://example.org/job",
+        source_site="setondji_emploi",
+        discovery_url="https://www.setondji.org/explore/opportunites/types/emploi",
+        snippet="CDI à Cotonou, Bénin",
+        opportunity_type="emploi"
+    )
+    importer.insert_as_draft(cand, cand.official_link, {
+        "description": "Poste CDI.",
+        "emploi_meta": {"entreprise": "Acme", "contrat": "CDI", "teletravail": "oui", "postesDisponibles": "2"}
+    })
+    _, payload = fake.calls[0]
+    assert payload["type_opportunite"] == "emploi"
+    assert payload["type_financement"] == "Non financé"
+    assert payload["niveau_etudes"] == ["Tous niveaux"]
+    assert payload["pays"] == "Bénin"
+    assert payload["continent"] == "Afrique"
+    assert payload["emploi_meta"]["entreprise"] == "Acme"
+    assert payload["emploi_meta"]["teletravail"] is True
+    assert payload["emploi_meta"]["postesDisponibles"] == 2
+    assert "formation_meta" not in payload
+
+
+def test_update_incomplete_draft_only_fills_missing_type_fields():
+    from src.supabase_sync import SupabaseBourseImporter
+
+    importer = SupabaseBourseImporter.__new__(SupabaseBourseImporter)
+    base_filled = {
+        "id": 7, "is_active": False, "type_opportunite": "formation",
+        "description": "d", "montant": "m", "type_financement": "Non financé",
+        "niveau_etudes": ["Tous niveaux"], "domaine_etudes": ["Technique"],
+        "criteres": ["c"], "avantages": ["a"], "couverture": ["c"],
+        "documents_requis": ["d"], "processus": ["p"], "filieres": [],
+        "formation_meta": {}, "emploi_meta": {}
+    }
+    fake = _CapturingSupabase(select_rows=[base_filled])
+    importer.client = fake
+
+    result = importer.update_incomplete_draft(7, {
+        "filieres": ["Mécanique"],
+        "formation_meta": {"nature": "contrat_formation_remunere", "duree": "3 ans"},
+        "emploi_meta": {"entreprise": "Ne doit pas être écrit"}
+    })
+    assert result is not None
+    mode, payload = fake.calls[0]
+    assert mode == "update"
+    assert payload == {
+        "filieres": ["Mécanique"],
+        "formation_meta": {"nature": "contrat_formation_remunere", "duree": "3 ans"}
+    }
+

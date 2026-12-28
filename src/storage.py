@@ -48,10 +48,18 @@ class Storage:
                     snippet TEXT,
                     deadline TEXT,
                     domain_type TEXT,
+                    opportunity_type TEXT NOT NULL DEFAULT 'bourse',
                     status TEXT NOT NULL,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """)
+            # Migration douce des bases SQLite existantes sans la colonne opportunity_type.
+            cursor.execute("PRAGMA table_info(candidates)")
+            columns = {row["name"] for row in cursor.fetchall()}
+            if "opportunity_type" not in columns:
+                cursor.execute(
+                    "ALTER TABLE candidates ADD COLUMN opportunity_type TEXT NOT NULL DEFAULT 'bourse'"
+                )
             cursor.execute("""
                 CREATE INDEX IF NOT EXISTS idx_normalized_url ON candidates(normalized_url);
             """)
@@ -90,7 +98,7 @@ class Storage:
             cursor.execute("SELECT 1 FROM candidates WHERE normalized_url = ? LIMIT 1", (norm_url,))
             return cursor.fetchone() is not None
 
-    def is_title_similar_seen(self, title: str, threshold: float = 85.0) -> bool:
+    def is_title_similar_seen(self, title: str, threshold: float = 92.0) -> bool:
         """Vérifie si un titre très similaire est déjà présent en base."""
         with self._get_connection() as conn:
             cursor = conn.cursor()
@@ -116,8 +124,8 @@ class Storage:
                     INSERT INTO candidates (
                         title, clean_title, normalized_url, official_link,
                         source_site, discovery_url, detection_date,
-                        snippet, deadline, domain_type, status
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        snippet, deadline, domain_type, opportunity_type, status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     candidate.title,
                     cl_title,
@@ -129,6 +137,7 @@ class Storage:
                     candidate.snippet,
                     candidate.deadline,
                     candidate.domain_type,
+                    candidate.opportunity_type,
                     candidate.status
                 ))
                 conn.commit()
@@ -164,6 +173,7 @@ class Storage:
                     snippet=r["snippet"] or "",
                     deadline=r["deadline"],
                     domain_type=r["domain_type"] or "Autre",
+                    opportunity_type=r["opportunity_type"] or "bourse",
                     status=r["status"]
                 )
                 candidates.append(c)

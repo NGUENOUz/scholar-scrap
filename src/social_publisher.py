@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from src.dedup import normalize_url
+from src.opportunities import normalize_opportunity_type
 from src.platform_sync import PlatformSync
 from src.storage import Storage
 
@@ -31,6 +32,9 @@ class BufferApiError(RuntimeError):
 
 
 def _template_type(row: Dict[str, Any]) -> str:
+    if row.get("type_opportunite"):
+        opp_type = normalize_opportunity_type(row.get("type_opportunite"))
+        return "stage" if opp_type == "stage" else "bourse"
     text = " ".join(str(row.get(field) or "") for field in ("titre", "description")).lower()
     return "stage" if re.search(r"\b(stage|internship|intern|traineeship)\b", text) else "bourse"
 
@@ -80,6 +84,7 @@ class OpenAIContentWriter:
     def write(self, row: Dict[str, Any], public_url: str) -> Dict[str, str]:
         facts = {
             "titre": row.get("titre"),
+            "type_opportunite": normalize_opportunity_type(row.get("type_opportunite") or "bourse"),
             "description_officielle": row.get("description"),
             "organisme": row.get("organisme"),
             "pays": row.get("pays"),
@@ -243,7 +248,7 @@ def _fetch_published_bourses(client: Any) -> List[Dict[str, Any]]:
     response = (
         client.table("bourses")
         .select(
-            "id,slug,titre,description,organisme,pays,date_limite,niveau_etudes,"
+            "id,slug,titre,type_opportunite,description,organisme,pays,date_limite,niveau_etudes,"
             "domaine_etudes,montant,type_financement,criteres,avantages,couverture,"
             "processus,is_active,created_at"
         )

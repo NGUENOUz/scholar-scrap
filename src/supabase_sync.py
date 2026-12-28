@@ -16,6 +16,14 @@ from supabase import create_client, Client
 from src.models import ScholarshipCandidate
 from src.dedup import clean_title
 from src.sources import parse_date_safely
+from src.opportunities import (
+    default_niveau_etudes,
+    default_type_financement,
+    extract_continent,
+    normalize_emploi_meta,
+    normalize_formation_meta,
+    normalize_opportunity_type,
+)
 
 logger = logging.getLogger("SupabaseSync")
 
@@ -79,16 +87,43 @@ COUNTRY_LABEL_PATTERN = re.compile(
 )
 
 
-DETAIL_FIELDS = (
+BASE_DETAIL_FIELDS = (
     "description", "montant", "type_financement", "niveau_etudes", "domaine_etudes",
     "criteres", "avantages", "couverture", "documents_requis", "processus", "filieres"
 )
 
+# Colonnes détaillées complètes (colonnes classiques + métadonnées jsonb).
+DETAIL_FIELDS = BASE_DETAIL_FIELDS + ("formation_meta", "emploi_meta")
+
+OPPORTUNITY_LABELS = {
+    "bourse": "Bourse d'études",
+    "formation": "Formation",
+    "emploi": "Offre d'emploi",
+    "stage": "Stage",
+    "sejour": "Séjour",
+    "ong": "Opportunité ONG",
+}
+
+
+def _detail_fields_for_type(opportunity_type: Any) -> tuple:
+    """Champs détaillés pertinents pour le type d'opportunité (évite les faux incomplets)."""
+    opp_type = normalize_opportunity_type(opportunity_type)
+    if opp_type == "formation":
+        return BASE_DETAIL_FIELDS + ("formation_meta",)
+    if opp_type == "emploi":
+        return BASE_DETAIL_FIELDS + ("emploi_meta",)
+    return BASE_DETAIL_FIELDS
+
 
 def _is_missing_detail(value: Any) -> bool:
-    return value is None or value == "" or value == [] or (
-        isinstance(value, str) and value.lower().startswith("non précisé")
-    )
+    if value is None:
+        return True
+    if isinstance(value, str):
+        stripped = value.strip()
+        return stripped == "" or stripped.lower().startswith("non précisé")
+    if isinstance(value, (list, tuple, set, dict)):
+        return len(value) == 0
+    return False
 
 
 def slugify(text: str) -> str:
@@ -182,11 +217,20 @@ class SupabaseBourseImporter:
             logger.warning("Supabase non connecté. Recherche des brouillons ignorée.")
             return []
 
-        fields = ",".join(("id", "titre", "organisme", "pays", "date_limite", "lien_officiel", "is_active", *DETAIL_FIELDS))
+        fields = ",".join((
+            "id", "titre", "organisme", "pays", "date_limite", "lien_officiel",
+            "is_active", "type_opportunite", *DETAIL_FIELDS
+        ))
         try:
             response = self.client.table("bourses").select(fields).eq("is_active", False).limit(500).execute()
             rows = response.data or []
-            incomplete = [row for row in rows if any(_is_missing_detail(row.get(field)) for field in DETAIL_FIELDS)]
+            incomplete = [
+                row for row in rows
+                if any(
+                    _is_missing_detail(row.get(field))
+                    for field in _detail_fields_for_type(row.get("type_opportunite"))
+                )
+            ]
             return incomplete[:max(0, limit)]
         except Exception as e:
             logger.error("Impossible de récupérer les brouillons incomplets : %s", e)
@@ -198,19 +242,34 @@ class SupabaseBourseImporter:
             return None
 
         try:
-            current = self.client.table("bourses").select(",".join(("id", "is_active", *DETAIL_FIELDS))) \
-                .eq("id", bourse_id).eq("is_active", False).limit(1).execute()
+            current = self.client.table("bourses").select(
+                ",".join(("id", "is_active", "type_opportunite", *DETAIL_FIELDS))
+            ).eq("id", bourse_id).eq("is_active", False).limit(1).execute()
             if not current.data:
                 return None
 
             row = current.data[0]
-            payload = {
-                field: enriched_data[field]
-                for field in DETAIL_FIELDS
-                if _is_missing_detail(row.get(field))
-                and field in enriched_data
-                and not _is_missing_detail(enriched_data[field])
-            }
+            relevant_fields = _detail_fields_for_type(row.get("type_opportunite"))
+            payload: Dict[str, Any] = {}
+            for field in relevant_fields:
+                if field in ("formation_meta", "emploi_meta"):
+                    incoming = enriched_data.get(field)
+                    if not isinstance(incoming, dict) or not incoming:
+                        continue
+                    existing_meta = row.get(field) if isinstance(row.get(field), dict) else {}
+                    merged = dict(existing_meta)
+                    for key, value in incoming.items():
+                        if not _is_missing_detail(value) and (
+                            key not in merged or _is_missing_detail(merged.get(key))
+                        ):
+                            merged[key] = value
+                    if merged and merged != existing_meta:
+                        payload[field] = merged
+                    continue
+
+                if _is_missing_detail(row.get(field)) and field in enriched_data and not _is_missing_detail(enriched_data[field]):
+                    payload[field] = enriched_data[field]
+
             if not payload:
                 return None
 
@@ -238,8 +297,24 @@ class SupabaseBourseImporter:
 
         try:
             fields = "id, titre, slug, lien_officiel, is_active"
-            response = self.client.table("bourses").select(fields).limit(2000).execute()
-            rows = response.data or []
+            rows = []
+            page_size = 1000
+            offset = 0
+            while True:
+                response = (
+                    self.client.table("bourses")
+                    .select(fields)
+                    .range(offset, offset + page_size - 1)
+                    .execute()
+                )
+                batch = response.data or []
+                if not batch:
+                    break
+                rows.extend(batch)
+                if len(batch) < page_size:
+                    break
+                offset += page_size
+
             from src.dedup import normalize_url
             for r in rows:
                 is_pub = bool(r.get("is_active"))
@@ -304,12 +379,17 @@ class SupabaseBourseImporter:
 
         # Récupération des champs IA ou valeurs par défaut
         enriched = enriched_data or {}
+        opp_type = normalize_opportunity_type(candidate.opportunity_type)
+
+        formation_meta = normalize_formation_meta(enriched.get("formation_meta")) if opp_type == "formation" else {}
+        emploi_meta = normalize_emploi_meta(enriched.get("emploi_meta")) if opp_type == "emploi" else {}
 
         organisme = enriched.get("organisme") or (
             candidate.domain_type if candidate.domain_type != "Autre" else "Organisme Officiel"
         )
+        label = OPPORTUNITY_LABELS.get(opp_type, "Opportunité")
         description_text = enriched.get("description") or candidate.snippet or (
-            f"Bourse d'études '{candidate.title}' découverte automatiquement. "
+            f"{label} '{candidate.title}' découverte automatiquement. "
             "En attente de relecture et de finalisation par l'administrateur."
         )
 
@@ -317,15 +397,24 @@ class SupabaseBourseImporter:
         if is_estimated:
             description_text = f"⚠️ [DATE LIMITE À RENSEIGNER MANUELLEMENT]\n\n{description_text}"
 
+        default_financement = default_type_financement(opp_type, formation_meta)
+        default_niveau = default_niveau_etudes(opp_type)
+        if opp_type in ("formation", "emploi"):
+            type_financement = default_financement
+        else:
+            type_financement = enriched.get("type_financement") or default_financement
+
         payload = {
             "slug": base_slug,
             "titre": candidate.title,
             "organisme": organisme,
             "pays": pays,
+            "continent": extract_continent(pays),
+            "region": enriched.get("region") or None,
             "description": description_text,
             "montant": enriched.get("montant", ""),
-            "type_financement": enriched.get("type_financement", "Entièrement financé"),
-            "niveau_etudes": enriched.get("niveau_etudes", ["Master"]),
+            "type_financement": type_financement,
+            "niveau_etudes": enriched.get("niveau_etudes") or default_niveau,
             "domaine_etudes": enriched.get("domaine_etudes", ["Toutes filières"]),
             "criteres": enriched.get("criteres", []),
             "avantages": enriched.get("avantages", []),
@@ -335,8 +424,13 @@ class SupabaseBourseImporter:
             "filieres": enriched.get("filieres", []),
             "date_limite": date_limite,
             "lien_officiel": official_url,
+            "type_opportunite": opp_type,
             "is_active": False  # BROUILLON (en attente de validation)
         }
+        if opp_type == "formation":
+            payload["formation_meta"] = formation_meta or None
+        elif opp_type == "emploi":
+            payload["emploi_meta"] = emploi_meta or None
 
         try:
             # 1. Vérifier si existant par slug

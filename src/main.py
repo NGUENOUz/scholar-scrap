@@ -57,10 +57,16 @@ logging.basicConfig(
 logger = logging.getLogger("Main")
 
 
-async def run_discovery(source_name: str = None, dry_run: bool = False):
+async def run_discovery(
+    source_name: str = None,
+    dry_run: bool = False,
+    opportunity_type_filter: str = None,
+):
     """
     Exécute le pipeline complet de découverte.
     Si dry_run=True, n'enregistre rien et n'envoie aucun e-mail.
+    Si opportunity_type_filter est fourni (ex: 'bourse', 'formation', 'emploi', 'stage'),
+    seules les sources correspondantes sont parcourues.
     """
     delay = float(os.getenv("SCRAPE_DELAY_SECONDS", "3.0"))
     storage = Storage()
@@ -81,6 +87,21 @@ async def run_discovery(source_name: str = None, dry_run: bool = False):
         sources_to_scrape = [src_cfg]
     else:
         sources_to_scrape = [s for s in source_manager.sources if s.get("enabled", True)]
+        if opportunity_type_filter and opportunity_type_filter.lower() != "all":
+            wanted = {
+                t.strip().lower()
+                for t in opportunity_type_filter.split(",")
+                if t.strip()
+            }
+            sources_to_scrape = [
+                s
+                for s in sources_to_scrape
+                if (s.get("opportunity_type") or "bourse").lower() in wanted
+                or (
+                    (s.get("opportunity_type") or "").lower() == "auto"
+                    and (s.get("fallback_opportunity_type") or "bourse").lower() in wanted
+                )
+            ]
 
     print(f"\n🚀 Démarrage du service de découverte ({len(sources_to_scrape)} source(s) active(s))...")
     if dry_run:
@@ -126,7 +147,8 @@ async def run_discovery(source_name: str = None, dry_run: bool = False):
                 official_link=cand.official_link,
                 country=item.get("country", "International"),
                 deadline=date_limite,
-                scraped_context=item.get("scraped_context", "")
+                scraped_context=item.get("scraped_context", ""),
+                opportunity_type=cand.opportunity_type
             )
 
             if ai_enricher.is_quota_exhausted or not enriched_info:
@@ -186,14 +208,21 @@ async def run_discovery(source_name: str = None, dry_run: bool = False):
                 )
                 if not real_official_link:
                     # Si aucun lien officiel externe n'a pu être résolu automatiquement :
-                    # Pour les sources à contenu vérifié sans lien sortant (ex: youthmedia),
-                    # on ne jette pas l'opportunité ! On retient l'URL source pour validation manuelle.
-                    if cand.source_site in ("youthmedia",):
+                    # Pour les sources à contenu vérifié sans lien sortant (ex: youthmedia,
+                    # ausbildung_de, setondji), on ne jette pas l'opportunité ! On retient
+                    # la page source pour validation manuelle si la config l'autorise.
+                    source_cfg = source_manager.get_source(cand.source_site) or {}
+                    allow_source_link = bool(source_cfg.get("allow_source_as_official_link"))
+                    if allow_source_link or cand.source_site in ("youthmedia",):
                         logger.info(
                             "Lien externe non trouvé pour '%s' ; conservation de la page source pour vérification manuelle.",
                             cand.title
                         )
-                        real_official_link = cand.discovery_url
+                        if cand.source_site == "youthmedia":
+                            # Comportement historique conservé pour youthmedia.
+                            real_official_link = cand.discovery_url
+                        else:
+                            real_official_link = cand.official_link or cand.discovery_url
                         cand.official_link = real_official_link
                         cand.domain_type = "À renseigner"
                     else:
@@ -297,7 +326,8 @@ async def run_discovery(source_name: str = None, dry_run: bool = False):
                         official_link=real_official_link,
                         country=country,
                         deadline=date_limite,
-                        scraped_context=official_context
+                        scraped_context=official_context,
+                        opportunity_type=cand.opportunity_type
                     )
 
                     # Si l'enrichissement IA a échoué (quota 429 ou indisponibilité), mise en file d'attente
@@ -406,7 +436,8 @@ async def sync_existing_to_supabase():
                 official_link=real_link,
                 country=country,
                 deadline=date_limite,
-                scraped_context=official_context
+                scraped_context=official_context,
+                opportunity_type=cand.opportunity_type
             )
 
             res = importer.insert_as_draft(cand, real_link, enriched)
@@ -452,7 +483,8 @@ async def enrich_incomplete_drafts(limit: int = 20):
                 country=draft.get("pays") or "International",
                 deadline=draft.get("date_limite") or "Non précisée",
                 scraped_context=context[:20000],
-                model_names=["gemini-flash-latest"]
+                model_names=["gemini-flash-latest"],
+                opportunity_type=draft.get("type_opportunite") or "bourse"
             )
             result = importer.update_incomplete_draft(draft["id"], enriched)
             if result:
@@ -475,6 +507,13 @@ def main():
     # Commande run
     run_parser = subparsers.add_parser("run", help="Lance la découverte et enregistre les nouveaux candidats")
     run_parser.add_argument("--source", type=str, default=None, help="Filtrer sur une seule source")
+    run_parser.add_argument(
+        "--type",
+        dest="opportunity_type",
+        type=str,
+        default=None,
+        help="Filtrer par type(s) d'opportunité séparés par virgule (ex: bourse,formation ou emploi,stage)",
+    )
 
     # Commande test-source
     test_parser = subparsers.add_parser("test-source", help="Teste l'extraction d'une source sans rien enregistrer")
@@ -516,7 +555,13 @@ def main():
     args = parser.parse_args()
 
     if args.command == "run":
-        asyncio.run(run_discovery(source_name=args.source, dry_run=False))
+        asyncio.run(
+            run_discovery(
+                source_name=args.source,
+                dry_run=False,
+                opportunity_type_filter=args.opportunity_type,
+            )
+        )
     elif args.command == "test-source":
         asyncio.run(run_discovery(source_name=args.source, dry_run=True))
     elif args.command == "export":

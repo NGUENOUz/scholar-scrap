@@ -1,6 +1,6 @@
 # 🎓 Scholarship Discovery - Service de Détection de Bourses
 
-Service autonome, 100% gratuit et respectueux des sites sources, conçu pour découvrir automatiquement de nouvelles opportunités de bourses d'études et alimenter la plateforme [DrenoLearn](https://www.drenolearn.com).
+Service autonome, 100% gratuit et respectueux des sites sources, conçu pour découvrir automatiquement de nouvelles opportunités (bourses d'études, formations rémunérées, emplois, stages, séjours, ONG) et alimenter la plateforme [DrenoLearn](https://www.drenolearn.com).
 
 ---
 
@@ -33,6 +33,22 @@ Service autonome, 100% gratuit et respectueux des sites sources, conçu pour dé
    - Ne se limite pas aux bourses publiées aujourd'hui : explore les catalogues pour dénicher tout programme **encore ouvert / valide**.
    - Écarte automatiquement les bourses expirées.
 
+6. **Multi-types d'opportunités & nouvelles sources :**
+   - Types supportés : `bourse` (défaut), `formation`, `emploi`, `stage`, `sejour`, `ong`.
+   - Les fiches sont insérées dans `public.bourses` avec `type_opportunite`, `continent`, `region`, et selon le type `formation_meta` (nature, rémunération, coût, durée, langue, diplôme visé, reconnaissance, date de début, visa) ou `emploi_meta` (entreprise, contrat, salaire, ville, télétravail, visa sponsorisé, secteur, expérience, langue, date de début, postes).
+   - Classification automatique par mots-clés pour les sources mixtes (`opportunity_type: auto` + `fallback_opportunity_type`).
+   - Sources ajoutées (première vague) : `greatyop_formations`, `greatyop_stages_emplois`, `setondji_emploi`, `setondji_formation`, `setondji_stage`, `setondji_bourse`, `ausbildung_de`, `vueradar_emplois`, `vueradar_formations`, `emploisbenin`.
+   - Sources ajoutées par zone / pays :
+     - Transversal : `eformation_bourses` (bourses).
+     - Côte d'Ivoire : `emploiivoire`, `afri_carrieres_cote_d_ivoire`.
+     - Sénégal : `emploidakar` (via sitemap trié par `lastmod`, offres les plus récentes), `guichetjeunesse`, `opportunitesausenegal`, `noken_senegal`, `afri_carrieres_senegal`.
+     - Cameroun : `emploiscameroun`, `emploiscameroun_stages`, `emploijeune_cameroun`, `afri_carrieres_cameroun`.
+     - Canada : `educanada_bourses`, `educanada_actualites`, `jobbank_canada` (nettoyage `;jsessionid=...` via `clean_link_regex`).
+     - Belgique : `studyinbelgium_bourses`, `vliruos_bourses`, `wbi_bourses`.
+     - Allemagne : `azubiyo_ausbildung`, `goausbildung_jobs`.
+   - Le respect de `robots.txt` applique la règle RFC du motif le plus long (Allow prioritaire en cas d'égalité).
+   - Sources non intégrées : LinkedIn et Indeed bloquent l'accès automatisé (robots.txt/anti-bot) et « ipedia » n'a pas pu être identifié.
+
 ---
 
 ## 📁 Arborescence du Projet
@@ -48,6 +64,7 @@ scholarship-discovery/
   ├── src/
   │   ├── scraper.py           # Porte d'entrée unique vers Crawl4AI + robots.txt
   │   ├── sources.py           # Extraction & analyse des dates limites
+  │   ├── opportunities.py     # Types multi-types, classification, formation_meta/emploi_meta
   │   ├── link_resolver.py     # Résolution du VRAI lien officiel (anti-concurrent)
   │   ├── official_link_finder.py # Recherche web du lien officiel (sources sans lien sortant)
   │   ├── supabase_sync.py     # Importation automatique en brouillon dans DrenoLearn
@@ -107,6 +124,9 @@ python -m src.main test-source greatyop
 python -m src.main test-source maboursedetudes
 python -m src.main test-source scholarships365
 python -m src.main test-source youthmedia
+python -m src.main test-source setondji_emploi
+python -m src.main test-source ausbildung_de
+python -m src.main test-source vueradar_emplois
 ```
 
 ### 🚀 2. Lancer la découverte complète

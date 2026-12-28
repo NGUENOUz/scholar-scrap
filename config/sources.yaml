@@ -9,6 +9,32 @@ sources:
     link_selector: "h2.entry-title a, h2 a, a[rel='bookmark']"
     snippet_selector: ".entry-summary, .entry-content, p"
     deadline_selector: ".deadline, .entry-meta, .time-left, .badge"
+    opportunity_type: "bourse"
+
+  - name: "greatyop_formations"
+    enabled: true
+    url: "https://greatyop.com/category/formations/"
+    max_pages: 2
+    page_url_pattern: "https://greatyop.com/category/formations/page/{page}/"
+    article_selector: "article"
+    title_selector: "h2.entry-title a, h2 a, h3 a"
+    link_selector: "h2.entry-title a, h2 a, a[rel='bookmark']"
+    snippet_selector: ".entry-summary, .entry-content, p"
+    deadline_selector: ".deadline, .entry-meta, .time-left, .badge"
+    opportunity_type: "formation"
+
+  - name: "greatyop_stages_emplois"
+    enabled: true
+    url: "https://greatyop.com/category/stages-emplois/"
+    max_pages: 2
+    page_url_pattern: "https://greatyop.com/category/stages-emplois/page/{page}/"
+    article_selector: "article"
+    title_selector: "h2.entry-title a, h2 a, h3 a"
+    link_selector: "h2.entry-title a, h2 a, a[rel='bookmark']"
+    snippet_selector: ".entry-summary, .entry-content, p"
+    deadline_selector: ".deadline, .entry-meta, .time-left, .badge"
+    opportunity_type: "auto"
+    fallback_opportunity_type: "emploi"
 
   - name: "scholarships365"
     enabled: true
@@ -20,6 +46,7 @@ sources:
     link_selector: "h2 a, h3 a"
     snippet_selector: ".entry-summary, p"
     deadline_selector: ".deadline, .date"
+    opportunity_type: "bourse"
 
   - name: "scholarshipscorner"
     enabled: true
@@ -31,6 +58,7 @@ sources:
     link_selector: "h2 a, h3 a, h4 a, .entry-title a, a[rel='bookmark']"
     snippet_selector: ".entry-summary, p"
     deadline_selector: ".deadline, .date"
+    opportunity_type: "bourse"
 
   - name: "maboursedetudes"
     enabled: true
@@ -40,6 +68,7 @@ sources:
     detail_title_selector: "h1"
     detail_snippet_selector: ".scholarship-description p, .description p, article p, p"
     detail_deadline_selector: ".deadline, .date-limite, .closing-date, [class*='deadline'], [class*='date']"
+    opportunity_type: "bourse"
 
   - name: "mastere_tn"
     enabled: true
@@ -51,6 +80,7 @@ sources:
     link_selector: "h2 a, h3 a"
     snippet_selector: "p"
     deadline_selector: ".deadline"
+    opportunity_type: "bourse"
 
   - name: "youthmedia"
     enabled: true
@@ -65,3 +95,472 @@ sources:
     # La description JSON-LD contient les critères structurés (niveau, âge, date limite...)
     # qui servent de contexte à l'enrichissement IA.
     use_jsonld_description: true
+    opportunity_type: "bourse"
+    allow_source_as_official_link: true
+
+  - name: "setondji_emploi"
+    enabled: true
+    url: "https://www.setondji.org/explore/opportunites/types/emploi"
+    max_pages: 1
+    article_selector: "a[class*='_card']"
+    title_selector: "h3"
+    link_selector: "h3 a"
+    snippet_selector: "span[class*='_summary'], p"
+    deadline_selector: "span[class*='_meta']"
+    opportunity_type: "emploi"
+    allow_source_as_official_link: true
+
+  - name: "setondji_formation"
+    enabled: true
+    url: "https://www.setondji.org/explore/opportunites/types/formation"
+    max_pages: 1
+    article_selector: "a[class*='_card']"
+    title_selector: "h3"
+    link_selector: "h3 a"
+    snippet_selector: "span[class*='_summary'], p"
+    deadline_selector: "span[class*='_meta']"
+    opportunity_type: "formation"
+    allow_source_as_official_link: true
+
+  - name: "setondji_stage"
+    enabled: true
+    url: "https://www.setondji.org/explore/opportunites/types/stage"
+    max_pages: 1
+    article_selector: "a[class*='_card']"
+    title_selector: "h3"
+    link_selector: "h3 a"
+    snippet_selector: "span[class*='_summary'], p"
+    deadline_selector: "span[class*='_meta']"
+    opportunity_type: "stage"
+    allow_source_as_official_link: true
+
+  - name: "setondji_bourse"
+    enabled: true
+    url: "https://www.setondji.org/explore/opportunites/types/bourse"
+    max_pages: 1
+    article_selector: "a[class*='_card']"
+    title_selector: "h3"
+    link_selector: "h3 a"
+    snippet_selector: "span[class*='_summary'], p"
+    deadline_selector: "span[class*='_meta']"
+    opportunity_type: "bourse"
+    allow_source_as_official_link: true
+
+  - name: "ausbildung_de"
+    enabled: true
+    url: "https://www.ausbildung.de/aktuelle-ausbildungsplaetze/"
+    max_pages: 1
+    article_selector: "article"
+    title_selector: "h3"
+    link_selector: "a[href*='/stellen/']"
+    snippet_selector: "p"
+    deadline_selector: ".deadline, [class*='deadline']"
+    opportunity_type: "formation"
+    allow_source_as_official_link: true
+
+  - name: "vueradar_emplois"
+    enabled: true
+    url: "https://vueradar.org/offre-demploi/"
+    max_pages: 1
+    article_selector: "article.jc"
+    title_selector: "h3.jc-t a"
+    link_selector: "h3.jc-t a"
+    snippet_selector: "p.jc-co"
+    deadline_selector: ".jc-m"
+    opportunity_type: "emploi"
+
+  - name: "vueradar_formations"
+    enabled: true
+    url: "https://vueradar.org/formations-certifiantes/"
+    max_pages: 1
+    article_selector: "article.jc"
+    title_selector: "h3.jc-t a"
+    link_selector: "h3.jc-t a"
+    snippet_selector: "p.jc-co"
+    deadline_selector: ".jc-m"
+    opportunity_type: "formation"
+
+  - name: "emploisbenin"
+    enabled: true
+    url: "https://emploisbenin.bj/"
+    max_pages: 1
+    article_selector: "article"
+    title_selector: "h3"
+    link_selector: "a[href*='/post/']"
+    snippet_selector: "p"
+    deadline_selector: ".deadline, [class*='date'], [class*='deadline']"
+    opportunity_type: "auto"
+    fallback_opportunity_type: "emploi"
+
+  # Source transversale Afrique de l'Ouest / international (bourses)
+  - name: "eformation_bourses"
+    enabled: true
+    url: "https://eformation.net/bourses/"
+    max_pages: 1
+    article_selector: "li.mrklm-ori-trow"
+    title_selector: "span.mrklm-ori-tname a"
+    link_selector: "span.mrklm-ori-tname a"
+    snippet_selector: "span.mrklm-ori-twhen"
+    deadline_selector: "span.mrklm-ori-twhen"
+    opportunity_type: "bourse"
+    allow_source_as_official_link: true
+
+  # Côte d'Ivoire
+  - name: "emploiivoire"
+    enabled: true
+    url: "https://emploiivoire.ci/"
+    max_pages: 1
+    article_selector: "article"
+    title_selector: "h3"
+    link_selector: "a[href*='/post/']"
+    snippet_selector: "p"
+    deadline_selector: "p"
+    opportunity_type: "auto"
+    fallback_opportunity_type: "emploi"
+    allow_source_as_official_link: true
+
+  - name: "afri_carrieres_cote_d_ivoire"
+    enabled: true
+    url: "https://afri-carrieres.com/pays/cote-divoire/"
+    max_pages: 1
+    article_selector: "article.afc-opp-card"
+    title_selector: "h3.afc-opp-card__title"
+    link_selector: "a.afc-opp-card__cover-link"
+    snippet_selector: "p.afc-opp-card__summary"
+    deadline_selector: "span.afc-badge--urg"
+    opportunity_type: "auto"
+    fallback_opportunity_type: "bourse"
+    allow_source_as_official_link: true
+
+  # Sénégal
+  - name: "emploidakar"
+    enabled: true
+    url: "https://www.emploidakar.com/offres-demploi-au-senegal/"
+    sitemap_url: "https://www.emploidakar.com/job_listing-sitemap.xml"
+    sitemap_filter: "/offre-demploi/"
+    max_items: 15
+    detail_title_selector: "h1"
+    detail_snippet_selector: ".job_description p, .job_description, .entry-content p, p"
+    opportunity_type: "auto"
+    fallback_opportunity_type: "emploi"
+    allow_source_as_official_link: true
+
+  - name: "guichetjeunesse"
+    enabled: true
+    url: "https://www.guichetjeunesse.sn/opportunites"
+    max_pages: 1
+    article_selector: "article[data-testid='opp-card']"
+    title_selector: "h3"
+    link_selector: "a.absolute.inset-0"
+    snippet_selector: "p"
+    deadline_selector: "[data-testid='deadline-label']"
+    opportunity_type: "auto"
+    fallback_opportunity_type: "emploi"
+    allow_source_as_official_link: true
+
+  - name: "opportunitesausenegal"
+    enabled: true
+    url: "https://opportunitesausenegal.sn/opportunites"
+    max_pages: 1
+    article_selector: ".opportunites-list-item"
+    title_selector: "h3 a"
+    link_selector: "h3 a"
+    snippet_selector: ".job-offer-list"
+    deadline_selector: ".deadline"
+    opportunity_type: "auto"
+    fallback_opportunity_type: "emploi"
+    allow_source_as_official_link: true
+
+  - name: "noken_senegal"
+    enabled: true
+    url: "https://www.noken.app/offres"
+    max_pages: 2
+    page_url_pattern: "https://www.noken.app/offres?page={page}"
+    article_selector: "article"
+    title_selector: "h3"
+    link_selector: "a[href^='/offres/']"
+    snippet_selector: "p"
+    deadline_selector: ".deadline"
+    opportunity_type: "auto"
+    fallback_opportunity_type: "emploi"
+    allow_source_as_official_link: true
+
+  - name: "afri_carrieres_senegal"
+    enabled: true
+    url: "https://afri-carrieres.com/pays/senegal/"
+    max_pages: 1
+    article_selector: "article.afc-opp-card"
+    title_selector: "h3.afc-opp-card__title"
+    link_selector: "a.afc-opp-card__cover-link"
+    snippet_selector: "p.afc-opp-card__summary"
+    deadline_selector: "span.afc-badge--urg"
+    opportunity_type: "auto"
+    fallback_opportunity_type: "bourse"
+    allow_source_as_official_link: true
+
+  # Cameroun
+  - name: "emploiscameroun"
+    enabled: true
+    url: "https://emploiscameroun.com/offres/"
+    max_pages: 1
+    article_selector: "article.job-card"
+    title_selector: "h2 a"
+    link_selector: "h2 a"
+    snippet_selector: ".job-meta"
+    deadline_selector: ".deadline"
+    opportunity_type: "auto"
+    fallback_opportunity_type: "emploi"
+    allow_source_as_official_link: true
+
+  - name: "emploiscameroun_stages"
+    enabled: true
+    url: "https://emploiscameroun.com/offres/stage/"
+    max_pages: 1
+    article_selector: "article.job-card"
+    title_selector: "h2 a"
+    link_selector: "h2 a"
+    snippet_selector: ".job-meta"
+    deadline_selector: ".deadline"
+    opportunity_type: "stage"
+    allow_source_as_official_link: true
+
+  - name: "emploijeune_cameroun"
+    enabled: true
+    url: "https://emploijeune.cm/fr/jobs/"
+    max_pages: 1
+    article_selector: ".card-job"
+    title_selector: "h3 a"
+    link_selector: "h3 a"
+    snippet_selector: ".job-detail"
+    deadline_selector: ".deadline"
+    opportunity_type: "auto"
+    fallback_opportunity_type: "emploi"
+    allow_source_as_official_link: true
+
+  - name: "afri_carrieres_cameroun"
+    enabled: true
+    url: "https://afri-carrieres.com/pays/cameroun/"
+    max_pages: 1
+    article_selector: "article.afc-opp-card"
+    title_selector: "h3.afc-opp-card__title"
+    link_selector: "a.afc-opp-card__cover-link"
+    snippet_selector: "p.afc-opp-card__summary"
+    deadline_selector: "span.afc-badge--urg"
+    opportunity_type: "auto"
+    fallback_opportunity_type: "bourse"
+    allow_source_as_official_link: true
+
+  # Canada
+  - name: "educanada_bourses"
+    enabled: true
+    url: "https://www.educanada.ca/scholarships-bourses/non_can/index.aspx?lang=eng"
+    max_pages: 1
+    article_selector: "section.col-md-4"
+    title_selector: "h3 a"
+    link_selector: "h3 a"
+    snippet_selector: "p"
+    deadline_selector: ".deadline"
+    opportunity_type: "bourse"
+    allow_source_as_official_link: true
+
+  - name: "educanada_actualites"
+    enabled: true
+    url: "https://www.educanada.ca/scholarships-bourses/news-nouvelles/index.aspx?lang=eng"
+    max_pages: 1
+    article_selector: "div.well.well-sm, table tbody tr"
+    title_selector: "h3 a"
+    link_selector: "h3 a"
+    snippet_selector: "p"
+    deadline_selector: ".deadline"
+    opportunity_type: "bourse"
+    allow_source_as_official_link: true
+
+  - name: "jobbank_canada"
+    enabled: true
+    url: "https://www.jobbank.gc.ca/jobsearch/jobsearch?searchstring=&locationstring=Canada"
+    max_pages: 1
+    article_selector: "article.action-buttons"
+    title_selector: ".noctitle"
+    link_selector: "a.resultJobItem"
+    snippet_selector: "ul.list-unstyled"
+    deadline_selector: ".deadline"
+    opportunity_type: "auto"
+    fallback_opportunity_type: "emploi"
+    allow_source_as_official_link: true
+    clean_link_regex: ";jsessionid=[^?/#]+"
+
+  # Belgique
+  - name: "studyinbelgium_bourses"
+    enabled: true
+    url: "https://www.studyinbelgium.be/fr/bourses"
+    max_pages: 1
+    article_selector: "a.scholarship"
+    title_selector: "h3"
+    link_selector: "h3"
+    snippet_selector: "p.country"
+    deadline_selector: ".deadline"
+    opportunity_type: "bourse"
+    allow_source_as_official_link: true
+
+  - name: "vliruos_bourses"
+    enabled: true
+    url: "https://www.vliruos.be/get-funded/study-scholarships"
+    max_pages: 1
+    article_selector: ".p__text ul li"
+    title_selector: "a[href^='/get-funded/']"
+    link_selector: "a[href^='/get-funded/']"
+    snippet_selector: "p"
+    deadline_selector: ".deadline"
+    opportunity_type: "bourse"
+    allow_source_as_official_link: true
+
+  - name: "wbi_bourses"
+    enabled: true
+    url: "https://www.wbi.be/fr/bourses"
+    max_pages: 1
+    article_selector: "article.search-result"
+    title_selector: "a[hreflang]"
+    link_selector: "a[hreflang]"
+    snippet_selector: "article > div > div"
+    deadline_selector: ".deadline"
+    opportunity_type: "auto"
+    fallback_opportunity_type: "bourse"
+    allow_source_as_official_link: true
+
+  # Allemagne
+  - name: "azubiyo_ausbildung"
+    enabled: true
+    url: "https://www.azubiyo.de/ausbildung/aktuelle-studienplaetze/"
+    max_pages: 1
+    article_selector: "div.job-offer-teaser"
+    title_selector: "span.h3"
+    link_selector: "a[href*='/stellenanzeigen/']"
+    snippet_selector: ".text-secondary"
+    deadline_selector: ".deadline"
+    opportunity_type: "formation"
+    allow_source_as_official_link: true
+
+  - name: "goausbildung_jobs"
+    enabled: true
+    url: "https://goausbildung.com/jobs"
+    max_pages: 1
+    article_selector: "div.rounded-card.shadow-card"
+    title_selector: "h3"
+    link_selector: "a[href^='/jobs/']"
+    snippet_selector: "div.text-sm.text-muted-foreground"
+    deadline_selector: ".deadline"
+    opportunity_type: "auto"
+    fallback_opportunity_type: "emploi"
+    allow_source_as_official_link: true
+
+  # Sources Internationales & Afrique haute fréquence (vérifiées)
+  - name: "ofa_scholarships"
+    enabled: true
+    url: "https://www.opportunitiesforafricans.com/category/scholarships/"
+    max_pages: 1
+    article_selector: "article"
+    title_selector: "h2 a, h3 a, .entry-title a"
+    link_selector: "h2 a, h3 a, .entry-title a"
+    snippet_selector: ".entry-summary, .td-excerpt, p"
+    deadline_selector: ".deadline, .entry-meta, time"
+    opportunity_type: "bourse"
+
+  - name: "ofa_fellowships"
+    enabled: true
+    url: "https://www.opportunitiesforafricans.com/category/fellowships/"
+    max_pages: 1
+    article_selector: "article"
+    title_selector: "h2 a, h3 a, .entry-title a"
+    link_selector: "h2 a, h3 a, .entry-title a"
+    snippet_selector: ".entry-summary, .td-excerpt, p"
+    deadline_selector: ".deadline, .entry-meta, time"
+    opportunity_type: "bourse"
+
+  - name: "ofa_jobs"
+    enabled: true
+    url: "https://www.opportunitiesforafricans.com/category/jobs/"
+    max_pages: 1
+    article_selector: "article"
+    title_selector: "h2 a, h3 a, .entry-title a"
+    link_selector: "h2 a, h3 a, .entry-title a"
+    snippet_selector: ".entry-summary, .td-excerpt, p"
+    deadline_selector: ".deadline, .entry-meta, time"
+    opportunity_type: "emploi"
+
+  - name: "ofa_internships"
+    enabled: true
+    url: "https://www.opportunitiesforafricans.com/category/internships/"
+    max_pages: 1
+    article_selector: "article"
+    title_selector: "h2 a, h3 a, .entry-title a"
+    link_selector: "h2 a, h3 a, .entry-title a"
+    snippet_selector: ".entry-summary, .td-excerpt, p"
+    deadline_selector: ".deadline, .entry-meta, time"
+    opportunity_type: "stage"
+
+  - name: "ofa_trainings"
+    enabled: true
+    url: "https://www.opportunitiesforafricans.com/category/trainings/"
+    max_pages: 1
+    article_selector: "article"
+    title_selector: "h2 a, h3 a, .entry-title a"
+    link_selector: "h2 a, h3 a, .entry-title a"
+    snippet_selector: ".entry-summary, .td-excerpt, p"
+    deadline_selector: ".deadline, .entry-meta, time"
+    opportunity_type: "formation"
+
+  - name: "scholars4dev"
+    enabled: true
+    url: "https://www.scholars4dev.com/"
+    max_pages: 1
+    article_selector: "article, .entry"
+    title_selector: "h2 a, h3 a, .entry-title a"
+    link_selector: "h2 a, h3 a, .entry-title a"
+    snippet_selector: ".entry-content p, p"
+    deadline_selector: ".deadline, .meta, p"
+    opportunity_type: "bourse"
+
+  - name: "scholarshiproar"
+    enabled: true
+    url: "https://scholarshiproar.com/"
+    max_pages: 1
+    article_selector: ".td-module-container, .td_module_wrap, article"
+    title_selector: "h3.entry-title a, h2 a, h3 a"
+    link_selector: "h3.entry-title a, h2 a, h3 a"
+    snippet_selector: ".td-excerpt, p"
+    deadline_selector: ".deadline, .entry-date"
+    opportunity_type: "bourse"
+
+  - name: "opportunitiescorners_bourses"
+    enabled: true
+    url: "https://opportunitiescorners.com/"
+    max_pages: 1
+    article_selector: ".td-module-container, .td_module_wrap, article"
+    title_selector: "h3.entry-title a, h2 a, h3 a"
+    link_selector: "h3.entry-title a, h2 a, h3 a"
+    snippet_selector: ".td-excerpt, p"
+    deadline_selector: ".deadline, .entry-date"
+    opportunity_type: "auto"
+    fallback_opportunity_type: "bourse"
+
+  - name: "opportunitiescorners_internships"
+    enabled: true
+    url: "https://opportunitiescorners.com/category/internships/"
+    max_pages: 1
+    article_selector: ".td-module-container, .td_module_wrap, article"
+    title_selector: "h3.entry-title a, h2 a, h3 a"
+    link_selector: "h3.entry-title a, h2 a, h3 a"
+    snippet_selector: ".td-excerpt, p"
+    deadline_selector: ".deadline, .entry-date"
+    opportunity_type: "stage"
+
+  - name: "brightscholarship"
+    enabled: true
+    url: "https://brightscholarship.com/"
+    max_pages: 1
+    article_selector: ".td-module-container, .td_module_wrap, article"
+    title_selector: "h3.entry-title a, h2 a, h3 a"
+    link_selector: "h3.entry-title a, h2 a, h3 a"
+    snippet_selector: ".td-excerpt, p"
+    deadline_selector: ".deadline, .entry-date"
+    opportunity_type: "bourse"

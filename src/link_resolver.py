@@ -27,6 +27,22 @@ AGGREGATOR_DOMAINS = {
     "maboursedetudes.com",
     "mastere.tn",
     "youthmedia.net",
+    "setondji.org",
+    "vueradar.org",
+    "emploisbenin.bj",
+    "ausbildung.de",
+    "eformation.net",
+    "emploiivoire.ci",
+    "afri-carrieres.com",
+    "emploidakar.com",
+    "guichetjeunesse.sn",
+    "opportunitesausenegal.sn",
+    "noken.app",
+    "emploiscameroun.com",
+    "emploijeune.cm",
+    "azubiyo.de",
+    "goausbildung.com",
+    "studyinbelgium.be",
 }
 
 KEYWORDS_HIGH = [

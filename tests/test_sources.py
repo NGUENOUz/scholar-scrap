@@ -35,6 +35,8 @@ def test_extract_deadline():
     assert extract_deadline("Fin des candidatures : 15/09/2026") == "15/09/2026"
     assert extract_deadline("Au plus tard le 30 avril 2026") == "30 avril 2026"
     assert extract_deadline("Aucune date mentionnée ici") is None
+    assert extract_deadline("Date limite : 26/12/2026Nous recrutons un profil") == "26/12/2026"
+    assert extract_deadline("Institutions have until January 6, 2027 to submit applications") == "January 6, 2027"
 
 
 def test_parse_date_safely_ordinals():

@@ -18,6 +18,12 @@ from typing import Dict, Any, Optional
 from google import genai
 from google.genai import types
 
+from src.opportunities import (
+    normalize_emploi_meta,
+    normalize_formation_meta,
+    normalize_opportunity_type,
+)
+
 logger = logging.getLogger("AIEnricher")
 
 ALLOWED_FINANCEMENT = ["Entièrement financé", "Partiellement financé", "Non financé"]
@@ -66,25 +72,173 @@ class AIEnricher:
         country: str,
         deadline: str,
         scraped_context: str = "",
-        model_names: Optional[list[str]] = None
+        model_names: Optional[list[str]] = None,
+        opportunity_type: str = "bourse"
     ) -> Dict[str, Any]:
         """
-        Complète les informations détaillées d'une bourse en verrouillant les données terrain.
+        Complète les informations détaillées d'une opportunité en verrouillant les données terrain.
+        Le prompt et la validation s'adaptent au type : bourse, formation, emploi, stage, sejour, ong.
         """
         clients = getattr(self, "clients", None) or ([self.client] if getattr(self, "client", None) else [])
         if not clients:
             logger.info("Enrichissement IA sauté (aucune clé configurée).")
             return {}
 
-        prompt = f"""Tu es un expert senior spécialisé dans les bourses d'études universitaires internationales pour la plateforme DrenoLearn.
-Ton objectif est de produire une fiche d'opportunité d'études d'une qualité exceptionnelle, riche, complète et prête à être publiée (comme sur les meilleures fiches de DrenoLearn).
+        opp_type = normalize_opportunity_type(opportunity_type)
+        context_text = scraped_context or "Non précisé"
+
+        if opp_type == "formation":
+            prompt = f"""Tu es un expert senior des formations professionnelles, alternances et dispositifs de formation rémunérée (Ausbildung, apprentissage, formation certifiante) pour la plateforme DrenoLearn.
+Ton objectif est de produire une fiche de formation d'une qualité exceptionnelle, riche, complète et prête à être publiée.
+
+Voici les INFORMATIONS VÉRIFIÉES SUR LE TERRAIN que tu dois STRICTEMENT RESPECTER :
+- Nom exact de la formation : "{title}"
+- Vrai lien officiel : {official_link}
+- Pays d'accueil vérifié : {country}
+- Date limite de candidature vérifiée : {deadline}
+- Contexte extrait de la page source : {context_text}
+
+IMPORTANT - DIRECTIVES D'EXCELLENCE :
+1. Ne JAMAIS modifier le pays d'accueil ni la date limite vérifiée ci-dessus.
+2. N'invente aucun montant, critère, durée, coût ou financement : appuie-toi en priorité sur les faits du contexte, et complète intelligemment avec des éléments réalistes du type de formation décrit.
+3. RÈGLE D'OR : les listes (criteres, avantages, couverture, documents_requis, processus, filieres) ne doivent JAMAIS être vides. Fournis pour chacune 3 à 4 éléments précis et professionnels.
+4. Rédige TOUT en FRANÇAIS soigné, clair et valorisant pour les candidats.
+
+Règles de rédaction des champs :
+- "description" : 3 à 4 phrases présentant l'organisme formateur, la formation, le profil recherché et les débouchés.
+- "organisme" : nom officiel et précis de l'organisme, de l'entreprise ou du centre de formation.
+- "montant" : rémunération ou coût de la formation s'il apparaît dans le contexte ; sinon indique une formulation prudente cohérente avec formation_meta (ex: "Formation non rémunérée", "Frais de formation non précisés").
+- "type_financement" : "Partiellement financé" si la formation est un contrat de formation rémunéré (alternance/apprentissage rémunéré), sinon "Non financé".
+- "niveau_etudes" : liste parmi ["Licence", "Master", "Doctorat", "Tous niveaux"].
+- "domaine_etudes" : 2 à 4 grands domaines (ex: ["Technique", "Bâtiment", "Santé"]).
+- "criteres" : 3 à 4 critères concrets d'éligibilité (niveau scolaire, âge, langue, aptitudes).
+- "avantages" : 3 à 4 avantages majeurs (rémunération si confirmée, expérience professionnelle, diplôme/reconnaissance, insertion).
+- "couverture" : 2 à 3 éléments pris en charge ou précisés (rémunération, frais de formation, matériel, transport).
+- "documents_requis" : 3 à 4 documents (CV, lettre de motivation, derniers bulletins/diplômes, pièce d'identité).
+- "processus" : 3 étapes claires et chronologiques pour candidater.
+- "filieres" : 3 à 5 spécialités ou métiers précis liés à la formation.
+- "formation_meta" : objet avec les clés suivantes :
+  - "nature" : UNE valeur exacte parmi "contrat_formation_remunere", "formation_non_remuneree", "formation_payante", "formation_gratuite".
+  - "remuneration" : montant ou mention de rémunération si fourni, sinon null.
+  - "cout" : coût pour le candidat si fourni, sinon null.
+  - "duree" : durée de la formation si fournie, sinon null.
+  - "langueRequise" : langue exigée/enseignée si fournie, sinon null.
+  - "diplomeVise" : diplôme ou certification visé si fourni, sinon null.
+  - "reconnaissance" : reconnaissance ou équivalence si fournie, sinon null.
+  - "dateDebut" : date de début si fournie, sinon null.
+  - "visa" : informations visa/permis de travail si fournies, sinon null.
+- "date_limite_detectee" : date limite clairement présente dans le contexte (YYYY-MM-DD ou textuel), sinon null.
+
+Retourne UNIQUEMENT un objet JSON valide, sans balises markdown (pas de ```json), avec cette structure exacte :
+{{
+  "organisme": "Nom officiel de l'organisme ou centre de formation",
+  "description": "Description détaillée et engageante de 3 à 4 phrases...",
+  "montant": "Rémunération ou coût indicatif",
+  "type_financement": "Non financé",
+  "niveau_etudes": ["Tous niveaux"],
+  "domaine_etudes": ["Technique", "Industrie"],
+  "criteres": ["Critère 1", "Critère 2", "Critère 3"],
+  "avantages": ["Avantage 1", "Avantage 2", "Avantage 3"],
+  "couverture": ["Élément 1", "Élément 2"],
+  "documents_requis": ["CV à jour", "Lettre de motivation", "Derniers bulletins ou diplômes"],
+  "processus": ["Étape 1", "Étape 2", "Étape 3"],
+  "filieres": ["Spécialité 1", "Spécialité 2", "Spécialité 3"],
+  "formation_meta": {{
+    "nature": "formation_non_remuneree",
+    "remuneration": null,
+    "cout": null,
+    "duree": null,
+    "langueRequise": null,
+    "diplomeVise": null,
+    "reconnaissance": null,
+    "dateDebut": null,
+    "visa": null
+  }},
+  "date_limite_detectee": null
+}}"""
+        elif opp_type == "emploi":
+            prompt = f"""Tu es un expert senior du recrutement et des offres d'emploi en Afrique et à l'international pour la plateforme DrenoLearn.
+Ton objectif est de produire une fiche d'offre d'emploi d'une qualité exceptionnelle, factuelle et prête à être publiée.
+
+Voici les INFORMATIONS VÉRIFIÉES SUR LE TERRAIN que tu dois STRICTEMENT RESPECTER :
+- Nom exact du poste : "{title}"
+- Vrai lien officiel : {official_link}
+- Pays d'accueil vérifié : {country}
+- Date limite de candidature vérifiée : {deadline}
+- Contexte extrait de la page source : {context_text}
+
+IMPORTANT - DIRECTIVES D'EXCELLENCE :
+1. Ne JAMAIS modifier le pays d'accueil ni la date limite vérifiée ci-dessus.
+2. N'invente aucun montant, critère, salaire, avantage ou expérience : appuie-toi en priorité sur les faits du contexte, et complète intelligemment sans inventer de chiffres.
+3. RÈGLE D'OR : les listes (criteres, avantages, couverture, documents_requis, processus, filieres) ne doivent JAMAIS être vides. Fournis pour chacune 3 à 4 éléments précis et professionnels.
+4. Rédige TOUT en FRANÇAIS soigné, clair et valorisant pour les candidats.
+
+Règles de rédaction des champs :
+- "description" : 3 à 4 phrases présentant l'employeur, le poste, les missions et le profil recherché.
+- "organisme" : nom officiel de l'entreprise ou de l'organisation qui recrute.
+- "montant" : salaire ou rémunération s'il apparaît dans le contexte, sinon "" (ne pas inventer).
+- "type_financement" : toujours "Non financé" pour un emploi.
+- "niveau_etudes" : ["Tous niveaux"] sauf exigence précise explicitement mentionnée.
+- "domaine_etudes" : 2 à 4 domaines professionnels (ex: ["Finance", "Gestion", "Informatique"]).
+- "criteres" : 3 à 4 critères concrets (diplôme/expérience requis, compétences, langues).
+- "avantages" : 3 à 4 avantages liés au poste (salaire si confirmé, formation, évolution, couverture santé, télétravail).
+- "couverture" : 2 à 3 éléments de rémunération ou avantages confirmés (salaire, primes, assurances).
+- "documents_requis" : 3 à 4 documents (CV, lettre de motivation, diplômes, références).
+- "processus" : 3 étapes claires et chronologiques pour postuler.
+- "filieres" : 3 à 5 intitulés de postes ou spécialités proches.
+- "emploi_meta" : objet avec les clés suivantes :
+  - "entreprise" : nom de l'entreprise si fourni, sinon null.
+  - "contrat" : type de contrat (CDI, CDD, temps plein, freelance...) si fourni, sinon null.
+  - "salaire" : salaire si fourni, sinon null.
+  - "ville" : ville du poste si fournie, sinon null.
+  - "teletravail" : true/false uniquement si mentionné (télétravail/remote/hybride), sinon null.
+  - "visaSponsorise" : true/false uniquement si mentionné, sinon null.
+  - "secteur" : secteur d'activité si fourni, sinon null.
+  - "experienceRequise" : expérience demandée si fournie, sinon null.
+  - "langueRequise" : langue(s) exigée(s) si fournie(s), sinon null.
+  - "dateDebut" : date de prise de poste si fournie, sinon null.
+  - "postesDisponibles" : nombre entier de postes si mentionné, sinon null.
+- "date_limite_detectee" : date limite clairement présente dans le contexte (YYYY-MM-DD ou textuel), sinon null.
+
+Retourne UNIQUEMENT un objet JSON valide, sans balises markdown (pas de ```json), avec cette structure exacte :
+{{
+  "organisme": "Nom officiel de l'entreprise",
+  "description": "Description détaillée et engageante de 3 à 4 phrases...",
+  "montant": "Salaire indicatif si mentionné",
+  "type_financement": "Non financé",
+  "niveau_etudes": ["Tous niveaux"],
+  "domaine_etudes": ["Gestion", "Finance"],
+  "criteres": ["Critère 1", "Critère 2", "Critère 3"],
+  "avantages": ["Avantage 1", "Avantage 2", "Avantage 3"],
+  "couverture": ["Élément 1", "Élément 2"],
+  "documents_requis": ["CV à jour", "Lettre de motivation", "Copies des diplômes", "Références professionnelles"],
+  "processus": ["Étape 1", "Étape 2", "Étape 3"],
+  "filieres": ["Métier 1", "Métier 2", "Métier 3"],
+  "emploi_meta": {{
+    "entreprise": null,
+    "contrat": null,
+    "salaire": null,
+    "ville": null,
+    "teletravail": null,
+    "visaSponsorise": null,
+    "secteur": null,
+    "experienceRequise": null,
+    "langueRequise": null,
+    "dateDebut": null,
+    "postesDisponibles": null
+  }},
+  "date_limite_detectee": null
+}}"""
+        else:
+            prompt = f"""Tu es un expert senior spécialisé dans les opportunités (bourses d'études, stages, séjours, ONG) pour la plateforme DrenoLearn.
+Ton objectif est de produire une fiche d'opportunité d'une qualité exceptionnelle, riche, complète et prête à être publiée (comme sur les meilleures fiches de DrenoLearn).
 
 Voici les INFORMATIONS VÉRIFIÉES SUR LE TERRAIN que tu dois STRICTEMENT RESPECTER :
 - Nom exact du programme : "{title}"
 - Vrai lien officiel : {official_link}
 - Pays d'accueil vérifié : {country}
 - Date limite de candidature vérifiée : {deadline}
-- Contexte extrait de la page source : {scraped_context or "Non précisé"}
+- Contexte extrait de la page source : {context_text}
 
 IMPORTANT - DIRECTIVES D'EXCELLENCE :
 1. Ne JAMAIS modifier le pays d'accueil ni la date limite vérifiée ci-dessus.
@@ -146,10 +300,13 @@ Retourne UNIQUEMENT un objet JSON valide, sans balises markdown (pas de ```json)
 
         logger.info("Appel Gemini pour enrichir : '%s'...", title)
         # Ordre de priorité :
-        # 1. gemini-flash-latest   → quota souple, stable
-        # 2. gemini-3.5-flash-lite → nouveau modèle léger recommandé par Google
-        # 3. gemini-2.5-flash      → quota Free Tier limité (20 req/jour), en dernier recours
-        models_to_try = model_names or ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash"]
+        # Modèles vérifiés actifs sur la clé Gemini (2.0 obsolète)
+        models_to_try = model_names or [
+            "gemini-2.5-flash",
+            "gemini-3.1-flash-lite",
+            "gemini-2.5-flash-lite",
+            "gemini-flash-latest",
+        ]
         response = None
         has_quota_error = False
 
@@ -226,22 +383,40 @@ Retourne UNIQUEMENT un objet JSON valide, sans balises markdown (pas de ```json)
 
             data = json.loads(match.group(0))
 
-            # Validation et normalisation des valeurs strictes
-            if data.get("type_financement") not in ALLOWED_FINANCEMENT:
-                data["type_financement"] = "Entièrement financé"
+            # Validation et normalisation des valeurs strictes par type d'opportunité
+            default_niveau = ["Master"]
+
+            if opp_type == "formation":
+                data["formation_meta"] = normalize_formation_meta(data.get("formation_meta"))
+                data.pop("emploi_meta", None)
+                nature = data["formation_meta"].get("nature")
+                data["type_financement"] = (
+                    "Partiellement financé" if nature == "contrat_formation_remunere" else "Non financé"
+                )
+                default_niveau = ["Tous niveaux"]
+            elif opp_type == "emploi":
+                data["emploi_meta"] = normalize_emploi_meta(data.get("emploi_meta"))
+                data.pop("formation_meta", None)
+                data["type_financement"] = "Non financé"
+                default_niveau = ["Tous niveaux"]
+            else:
+                data.pop("formation_meta", None)
+                data.pop("emploi_meta", None)
+                if data.get("type_financement") not in ALLOWED_FINANCEMENT:
+                    data["type_financement"] = "Entièrement financé"
 
             if isinstance(data.get("niveau_etudes"), list):
                 valid_niveaux = [n for n in data["niveau_etudes"] if n in ALLOWED_NIVEAUX]
-                data["niveau_etudes"] = valid_niveaux if valid_niveaux else ["Master"]
+                data["niveau_etudes"] = valid_niveaux if valid_niveaux else default_niveau
             else:
-                data["niveau_etudes"] = ["Master"]
+                data["niveau_etudes"] = default_niveau
 
             # Garantir les listes
             for field in ["domaine_etudes", "criteres", "avantages", "couverture", "documents_requis", "processus", "filieres"]:
                 if not isinstance(data.get(field), list):
                     data[field] = []
 
-            logger.info("Enrichissement IA réussi pour '%s' (Organisme: %s)", title, data.get("organisme"))
+            logger.info("Enrichissement IA réussi pour '%s' (Type: %s, Organisme: %s)", title, opp_type, data.get("organisme"))
             return data
 
         except Exception as e:

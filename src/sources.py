@@ -16,6 +16,8 @@ import yaml
 from bs4 import BeautifulSoup
 
 from src.models import ScholarshipCandidate
+from src.opportunities import resolve_opportunity_type
+from src.dedup import normalize_url
 from src.scraper import PoliteScraper, ScrapeResult
 
 logger = logging.getLogger("Sources")
@@ -179,6 +181,7 @@ def extract_deadline(text: str) -> Optional[str]:
         r"fin\s+des\s+candidatures|limite\s+de\s+dépôt|"
         r"candidater\s+avant\s+le|postuler\s+avant\s+le|au\s+plus\s+tard\s+le|avant\s+le|jusqu['’]au|"
         r"application\s+deadline|closing\s+date|closing\s+on|closes\s+on|apply\s+before|apply\s+by|"
+        r"no\s+later\s+than|(?:have\s+)?until|"
         r"deadline(?:\s+is)?)\s*[:\-]?\s*([0-9a-zA-ZÀ-ÿ\s,./–-]{4,35})",
         re.IGNORECASE
     )
@@ -189,7 +192,29 @@ def extract_deadline(text: str) -> Optional[str]:
         candidate_date = re.split(r"[\n\r;.]", candidate_date)[0].strip(" ,-–:")
         # Ne garder que si la date a un contenu raisonnable et comporte au moins un chiffre
         if len(candidate_date) >= 4 and any(char.isdigit() for char in candidate_date):
+            # Si la valeur commence par une date explicite, ne conserver que celle-ci
+            # (évite « 26/12/2026Nous recrutons... » quand le texte suit sans ponctuation).
+            m_date_only = re.match(
+                r"^\s*(\d{1,2}(?:er)?(?:\s*[/\-.]\s*\d{1,2}\s*[/\-.]\s*\d{2,4}"
+                r"|\s+[A-Za-zÀ-ÿ]+\.?\s+\d{4})"
+                r"|[A-Za-zÀ-ÿ]+\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4})",
+                candidate_date,
+            )
+            if m_date_only:
+                candidate_date = m_date_only.group(1).strip()
             return candidate_date
+
+    # Motif 2 bis : formulations avec précisions entre le mot-clé et la date
+    # (ex. « Date limite de dépôt par les établissements à Campus France : 6 janvier 2027 »)
+    match_deadline_colon = re.search(
+        r"(?:date\s+limite|closing\s+date|deadline)[^:\n]{0,80}:\s*"
+        r"(\d{1,2}(?:er)?(?:\s*[/\-.]\s*\d{1,2}\s*[/\-.]\s*\d{2,4}"
+        r"|\s+[A-Za-zÀ-ÿ]+\.?\s+\d{4}))",
+        text,
+        re.IGNORECASE,
+    )
+    if match_deadline_colon:
+        return match_deadline_colon.group(1).strip()
 
     # Motif 3 : Recherche directe de "jusqu'au DD Mois YYYY" ou "avant le DD/MM/YYYY"
     direct_pattern = re.compile(
@@ -277,12 +302,15 @@ class SourceManager:
         """
         soup = BeautifulSoup(html, "html.parser")
         candidates: List[ScholarshipCandidate] = []
+        seen_links = set()
 
         article_selector = source_config.get("article_selector", "article")
         title_selector = source_config.get("title_selector", "h2 a, h3 a")
         link_selector = source_config.get("link_selector", "h2 a, a")
         snippet_selector = source_config.get("snippet_selector", "p")
         deadline_selector = source_config.get("deadline_selector", ".deadline")
+        configured_type = source_config.get("opportunity_type", "bourse")
+        fallback_type = source_config.get("fallback_opportunity_type", "bourse")
 
         articles = soup.select(article_selector)
         logger.info(
@@ -306,11 +334,26 @@ class SourceManager:
                 parent_a = link_elem.find_parent("a")
                 if parent_a:
                     raw_link = parent_a.get("href", "")
+            if not raw_link:
+                # Cartes entières cliquables (ex. setondji : <a class="..._card">...<h3>...</h3></a>).
+                if art.name == "a" and art.get("href"):
+                    raw_link = art.get("href", "")
+                else:
+                    parent_a = art.find_parent("a")
+                    if parent_a:
+                        raw_link = parent_a.get("href", "")
 
             if not raw_link:
                 continue
 
             official_link = urljoin(page_url, raw_link)
+            clean_link_regex = source_config.get("clean_link_regex")
+            if clean_link_regex:
+                official_link = re.sub(clean_link_regex, "", official_link)
+            normalized_link = normalize_url(official_link)
+            if normalized_link in seen_links:
+                continue
+            seen_links.add(normalized_link)
 
             # 3. Extraction de l'extrait (1 à 3 phrases)
             snippet = ""
@@ -329,9 +372,18 @@ class SourceManager:
                     deadline = extract_deadline(dl_elem.get_text(strip=True))
             if not deadline and snippet:
                 deadline = extract_deadline(snippet)
+            if not deadline and title:
+                # Certaines sources (vueradar) placent l'échéance dans le titre.
+                deadline = extract_deadline(title)
 
-            # 5. Détection du type de domaine officiel probable
+            # 5. Détection du type de domaine officiel probable et du type d'opportunité
             domain_type = detect_domain_type(official_link)
+            opportunity_type = resolve_opportunity_type(
+                configured_type,
+                title=title,
+                snippet=snippet,
+                fallback=fallback_type,
+            )
 
             candidate = ScholarshipCandidate(
                 title=title,
@@ -341,6 +393,7 @@ class SourceManager:
                 snippet=snippet,
                 deadline=deadline,
                 domain_type=domain_type,
+                opportunity_type=opportunity_type,
                 status="nouveau"
             )
             candidates.append(candidate)
@@ -386,16 +439,32 @@ class SourceManager:
                 if resp and resp.status_code == 200:
                     soup_xml = BeautifulSoup(resp.text, "xml")
                     filter_str = src_cfg.get("sitemap_filter", "")
-                    sitemap_urls = []
-                    for loc in soup_xml.find_all("loc"):
-                        url_item = loc.get_text(strip=True)
+                    sitemap_entries = []
+                    for url_node in soup_xml.find_all("url"):
+                        loc_node = url_node.find("loc")
+                        if not loc_node:
+                            continue
+                        url_item = loc_node.get_text(strip=True)
                         if filter_str and filter_str not in url_item:
                             continue
-                        sitemap_urls.append(url_item)
+                        lastmod_node = url_node.find("lastmod")
+                        lastmod = lastmod_node.get_text(strip=True) if lastmod_node else ""
+                        sitemap_entries.append((lastmod, url_item))
+                    if not sitemap_entries:
+                        # Fallback pour les sitemaps sans balise <url> (ex. index).
+                        for loc in soup_xml.find_all("loc"):
+                            url_item = loc.get_text(strip=True)
+                            if filter_str and filter_str not in url_item:
+                                continue
+                            sitemap_entries.append(("", url_item))
+                    # Priorité aux opportunités les plus récentes quand lastmod est fourni.
+                    if any(lastmod for lastmod, _ in sitemap_entries):
+                        sitemap_entries.sort(key=lambda item: item[0], reverse=True)
+                    sitemap_urls = [url for _, url in sitemap_entries]
 
                     max_items = src_cfg.get("max_items", 30)
                     if len(sitemap_urls) > max_items:
-                        # Priorité aux URLs les plus récentes (généralement en tête ou queue)
+                        # Les entrées étant triées par lastmod décroissant, on garde les plus récentes.
                         sitemap_urls = sitemap_urls[:max_items]
 
                     logger.info("[%s] %d URLs candidates retenues du sitemap.", source_name, len(sitemap_urls))
@@ -405,6 +474,8 @@ class SourceManager:
                     detail_title_selector = src_cfg.get("detail_title_selector", "h1, h2")
                     detail_snippet_selector = src_cfg.get("detail_snippet_selector", "article p, .content p, p")
                     detail_deadline_selector = src_cfg.get("detail_deadline_selector", "")
+                    configured_type = src_cfg.get("opportunity_type", "bourse")
+                    fallback_type = src_cfg.get("fallback_opportunity_type", "bourse")
 
                     for url_item in sitemap_urls:
                         # Fallback : titre depuis le slug si le scraping échoue
@@ -472,6 +543,13 @@ class SourceManager:
                             source_details = ""
                             deadline = None
 
+                        opportunity_type = resolve_opportunity_type(
+                            configured_type,
+                            title=title,
+                            snippet=snippet,
+                            source_details=source_details,
+                            fallback=fallback_type,
+                        )
                         c = ScholarshipCandidate(
                             title=title,
                             official_link=url_item,
@@ -481,6 +559,7 @@ class SourceManager:
                             source_details=source_details,
                             deadline=deadline,
                             domain_type=detect_domain_type(url_item),
+                            opportunity_type=opportunity_type,
                             status="nouveau"
                         )
                         sitemap_candidates.append(c)
@@ -495,6 +574,7 @@ class SourceManager:
         max_pages = int(src_cfg.get("max_pages", 1))
         page_pattern = src_cfg.get("page_url_pattern", "")
         all_candidates: List[ScholarshipCandidate] = []
+        seen_links = set()
 
         for page in range(1, max_pages + 1):
             if page == 1:
@@ -516,6 +596,11 @@ class SourceManager:
                 logger.info("[%s] Aucun candidat sur la page %d, arrêt de la pagination.", source_name, page)
                 break
 
-            all_candidates.extend(page_candidates)
+            for candidate in page_candidates:
+                key = normalize_url(candidate.official_link)
+                if key in seen_links:
+                    continue
+                seen_links.add(key)
+                all_candidates.append(candidate)
 
         return all_candidates

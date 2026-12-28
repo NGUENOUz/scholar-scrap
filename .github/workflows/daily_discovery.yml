@@ -2,10 +2,26 @@ name: Découverte Quotidienne des Bourses
 
 on:
   schedule:
-    # Exécution automatique tous les jours à 07h00 UTC (8h00 heure de Paris / Afrique de l'Ouest)
+    # Lot 1 (07h00 UTC) : bourses & formations
     - cron: '0 7 * * *'
+    # Lot 2 (13h00 UTC) : emplois & stages
+    - cron: '0 13 * * *'
   # Permet également de lancer le workflow manuellement depuis l'interface GitHub
   workflow_dispatch:
+    inputs:
+      opportunity_type:
+        description: "Type(s) à découvrir (all, bourse,formation, emploi,stage)"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - bourse,formation
+          - emploi,stage
+          - bourse
+          - formation
+          - emploi
+          - stage
 
 permissions:
   contents: write
@@ -49,9 +65,18 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY2: ${{ secrets.GEMINI_API_KEY2 }}
+          GEMINI_API_KEY_BACKUP: ${{ secrets.GEMINI_API_KEY_BACKUP }}
           SCRAPE_DELAY_SECONDS: 2.0
         run: |
-          python -m src.main run
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" = "0 7 * * *" ]; then
+            python -m src.main run --type bourse,formation
+          elif [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" = "0 13 * * *" ]; then
+            python -m src.main run --type emploi,stage
+          elif [ -n "${{ inputs.opportunity_type }}" ] && [ "${{ inputs.opportunity_type }}" != "all" ]; then
+            python -m src.main run --type "${{ inputs.opportunity_type }}"
+          else
+            python -m src.main run
+          fi
 
       - name: 📄 Publier le rapport du jour dans GitHub Summary
         if: always()

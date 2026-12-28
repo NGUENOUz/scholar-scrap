@@ -32,7 +32,12 @@ from google.genai import types
 logger = logging.getLogger("OfficialLinkFinder")
 
 GEMINI_TIMEOUT_MS = 30_000
-MODELS_TO_TRY = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-3.5-flash-lite"]
+MODELS_TO_TRY = [
+    "gemini-2.5-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-flash-latest",
+]
 CACHE_PATH = Path(__file__).resolve().parent.parent / "data" / "official_links_cache.json"
 NEGATIVE_CACHE_DAYS = 30
 DEFAULT_MAX_SEARCHES_PER_RUN = 25

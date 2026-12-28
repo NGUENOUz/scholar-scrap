@@ -29,4 +29,8 @@ class ScholarshipCandidate(BaseModel):
         "Autre",
         description="Indicateur de domaine officiel probable : Université, Gouvernement, Fondation, ou Autre"
     )
+    opportunity_type: str = Field(
+        "bourse",
+        description="Type d'opportunité : bourse, formation, emploi, stage, sejour, ong"
+    )
     status: str = Field("nouveau", description="Statut : nouveau, déjà vu, expiré")

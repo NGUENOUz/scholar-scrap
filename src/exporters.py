@@ -27,6 +27,7 @@ def export_to_csv(candidates: List[ScholarshipCandidate], output_dir: str = "dat
     fieldnames = [
         "titre",
         "lien_officiel",
+        "type_opportunite",
         "site_source",
         "url_decouverte",
         "date_detection",
@@ -43,6 +44,7 @@ def export_to_csv(candidates: List[ScholarshipCandidate], output_dir: str = "dat
             writer.writerow({
                 "titre": c.title,
                 "lien_officiel": c.official_link,
+                "type_opportunite": c.opportunity_type,
                 "site_source": c.source_site,
                 "url_decouverte": c.discovery_url,
                 "date_detection": c.detection_date,
@@ -80,11 +82,12 @@ def export_to_markdown(candidates: List[ScholarshipCandidate], output_dir: str =
         for idx, c in enumerate(candidates, start=1):
             deadline_str = f"⏳ **Date limite :** {c.deadline}" if c.deadline else "⏳ **Date limite :** Non précisée"
             domain_badge = f"🏛️ **Type :** `{c.domain_type}`"
+            opportunity_badge = f"🎯 **Opportunité :** `{c.opportunity_type}`"
 
             lines.extend([
                 f"### {idx}. [{c.title}]({c.official_link})",
                 f"- 🌐 **Source :** {c.source_site} | [Page source]({c.discovery_url})",
-                f"- {domain_badge} | {deadline_str} | 📅 Détecté le : {c.detection_date}",
+                f"- {domain_badge} | {opportunity_badge} | {deadline_str} | 📅 Détecté le : {c.detection_date}",
                 f"- 📝 **Extrait :** {c.snippet or 'Non disponible'}",
                 ""
             ])

@@ -55,3 +55,45 @@ def test_storage(tmp_path):
     items = store.get_candidates()
     assert len(items) == 1
     assert items[0].title == "Bourse Test A"
+    assert items[0].opportunity_type == "bourse"
+
+
+def test_storage_persists_opportunity_type_and_migrates(tmp_path):
+    import sqlite3
+    from src.storage import Storage
+
+    # Base au schéma historique sans colonne opportunity_type.
+    legacy_db = tmp_path / "legacy.db"
+    conn = sqlite3.connect(legacy_db)
+    conn.execute("""
+        CREATE TABLE candidates (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, clean_title TEXT NOT NULL,
+            normalized_url TEXT UNIQUE NOT NULL, official_link TEXT NOT NULL, source_site TEXT NOT NULL,
+            discovery_url TEXT NOT NULL, detection_date TEXT NOT NULL, snippet TEXT, deadline TEXT,
+            domain_type TEXT, status TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    conn.execute("""
+        INSERT INTO candidates (title, clean_title, normalized_url, official_link, source_site,
+            discovery_url, detection_date, status)
+        VALUES ('Ancienne bourse', 'ancienne bourse', 'https://example.org/a', 'https://example.org/a',
+            'greatyop', 'https://greatyop.com/', '2026-01-01', 'nouveau')
+    """)
+    conn.commit()
+    conn.close()
+
+    store = Storage(str(legacy_db))
+    old_items = store.get_candidates()
+    assert old_items[0].opportunity_type == "bourse"
+
+    cand = ScholarshipCandidate(
+        title="Formation développeur web",
+        official_link="https://example.org/formation-web",
+        source_site="greatyop_formations",
+        discovery_url="https://greatyop.com/category/formations/",
+        opportunity_type="formation"
+    )
+    assert store.save_candidate(cand) is True
+    saved = [item for item in store.get_candidates() if item.opportunity_type == "formation"]
+    assert len(saved) == 1
+    assert saved[0].title == "Formation développeur web"

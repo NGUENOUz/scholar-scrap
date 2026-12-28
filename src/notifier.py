@@ -61,7 +61,7 @@ class EmailNotifier:
                     </a>
                 </h3>
                 <p style="margin: 4px 0; color: #475569; font-size: 14px;">
-                    🏛️ <b>Domaine :</b> {c.domain_type} | {deadline_str} | 🌐 <b>Source :</b> {c.source_site}
+                    🏛️ <b>Domaine :</b> {c.domain_type} | 🎯 <b>Type :</b> {c.opportunity_type} | {deadline_str} | 🌐 <b>Source :</b> {c.source_site}
                 </p>
                 <p style="margin: 6px 0 0 0; color: #334155; font-size: 13px;">
                     <i>{snippet_text}</i>

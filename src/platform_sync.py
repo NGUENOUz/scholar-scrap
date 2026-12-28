@@ -119,7 +119,7 @@ class PlatformSync:
             return True
 
         for pub_t in self.published_titles:
-            if are_titles_similar(title, pub_t, threshold=82.0):
+            if are_titles_similar(title, pub_t, threshold=90.0):
                 return True
 
         return False
@@ -133,14 +133,12 @@ class PlatformSync:
         if norm_url and norm_url in self.draft_urls:
             return True
 
+        # Pour les brouillons, on ne compare que par URL/slug, pas par titre fuzzy
+        # (évite de bloquer une nouvelle édition d'un programme déjà en brouillon)
         from src.supabase_sync import slugify
         slug = slugify(title)
         if slug in self.draft_slugs:
             return True
-
-        for d_t in self.draft_titles:
-            if are_titles_similar(title, d_t, threshold=82.0):
-                return True
 
         return False
 
@@ -159,13 +157,9 @@ class PlatformSync:
         if self.is_already_draft(title, url):
             return True
 
-        # 2. Vérification de repli dans le sitemap
+        # 2. Vérification de repli dans le sitemap (URL uniquement)
         norm_url = normalize_url(url) if url else ""
         if norm_url and norm_url in self.existing_urls:
             return True
-
-        for existing in self.existing_titles:
-            if are_titles_similar(title, existing, threshold=80.0):
-                return True
 
         return False
