@@ -118,16 +118,17 @@ Règles de rédaction des champs :
 - "processus" : 3 étapes claires et chronologiques pour candidater.
 - "filieres" : 3 à 5 spécialités ou métiers précis liés à la formation.
 - "formation_meta" : objet avec les clés suivantes :
-  - "nature" : UNE valeur exacte parmi "contrat_formation_remunere", "formation_non_remuneree", "formation_payante", "formation_gratuite".
-  - "remuneration" : montant ou mention de rémunération si fourni, sinon null.
+  - "nature" : UNE valeur exacte parmi "contrat_formation_remunere", "formation_non_remuneree", "formation_payante", "formation_gratuite". RÈGLE ALLEMAGNE / AUSBILDUNG : la grande majorité des formations duales en Allemagne (Ausbildung / Berufsausbildung) sont RÉMUNÉRÉES mensuellement → utilise "contrat_formation_remunere" par défaut pour toute Ausbildung duale, sauf si la page indique explicitement une formation scolaire non rémunérée ("schulische Ausbildung" sans salaire).
+  - "remuneration" : montant ou fourchette mensuelle de rémunération si fourni (ex: "1 050 € à 1 250 € / mois"), sinon null.
   - "cout" : coût pour le candidat si fourni, sinon null.
-  - "duree" : durée de la formation si fournie, sinon null.
-  - "langueRequise" : langue exigée/enseignée si fournie, sinon null.
+  - "duree" : durée de la formation si fournie (ex: "3 ans", "8 semestres"), sinon null.
+  - "langueRequise" : langue exigée/enseignée si fournie (ex: "Allemand (B1/B2)"), sinon null.
   - "diplomeVise" : diplôme ou certification visé si fourni, sinon null.
   - "reconnaissance" : reconnaissance ou équivalence si fournie, sinon null.
   - "dateDebut" : date de début au format YYYY-MM-DD si fournie, sinon null.
   - "visa" : informations visa/permis de travail si fournies, sinon null.
   - "ville" : ville exacte où se déroule la formation (ex: "Heidelberg", "Berlin", "Munich") si mentionnée, sinon null.
+  - "postesDisponibles" : nombre de postes/places disponibles (entier ou libellé court) si mentionné, sinon null.
 - "date_limite_detectee" : date limite clairement présente dans le contexte (YYYY-MM-DD ou textuel), sinon null.
 
 Retourne UNIQUEMENT un objet JSON valide, sans balises markdown (pas de ```json), avec cette structure exacte :
@@ -154,7 +155,8 @@ Retourne UNIQUEMENT un objet JSON valide, sans balises markdown (pas de ```json)
     "reconnaissance": null,
     "dateDebut": null,
     "visa": null,
-    "ville": null
+    "ville": null,
+    "postesDisponibles": null
   }},
   "date_limite_detectee": null
 }}"""
