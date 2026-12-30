@@ -71,6 +71,7 @@ FORMATION_META_FIELDS = (
     "reconnaissance",
     "dateDebut",
     "visa",
+    "ville",
 )
 
 EMPLOI_META_FIELDS = (

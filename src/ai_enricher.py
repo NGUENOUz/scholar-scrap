@@ -125,8 +125,9 @@ Règles de rédaction des champs :
   - "langueRequise" : langue exigée/enseignée si fournie, sinon null.
   - "diplomeVise" : diplôme ou certification visé si fourni, sinon null.
   - "reconnaissance" : reconnaissance ou équivalence si fournie, sinon null.
-  - "dateDebut" : date de début si fournie, sinon null.
+  - "dateDebut" : date de début au format YYYY-MM-DD si fournie, sinon null.
   - "visa" : informations visa/permis de travail si fournies, sinon null.
+  - "ville" : ville exacte où se déroule la formation (ex: "Heidelberg", "Berlin", "Munich") si mentionnée, sinon null.
 - "date_limite_detectee" : date limite clairement présente dans le contexte (YYYY-MM-DD ou textuel), sinon null.
 
 Retourne UNIQUEMENT un objet JSON valide, sans balises markdown (pas de ```json), avec cette structure exacte :
@@ -152,7 +153,8 @@ Retourne UNIQUEMENT un objet JSON valide, sans balises markdown (pas de ```json)
     "diplomeVise": null,
     "reconnaissance": null,
     "dateDebut": null,
-    "visa": null
+    "visa": null,
+    "ville": null
   }},
   "date_limite_detectee": null
 }}"""

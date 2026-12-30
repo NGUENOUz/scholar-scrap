@@ -39,7 +39,8 @@ COUNTRIES_MAP = {
     "nouvelle-zélande": "Nouvelle-Zélande", "nouvelle-zelande": "Nouvelle-Zélande",
     "france": "France", "français": "France", "francais": "France",
     "suisse": "Suisse", "canada": "Canada", "canadien": "Canada",
-    "allemagne": "Allemagne", "allemand": "Allemagne",
+    "allemagne": "Allemagne", "allemand": "Allemagne", "deutschland": "Allemagne",
+    "germany": "Allemagne", "ausbildung": "Allemagne", "berufsausbildung": "Allemagne",
     "chine": "Chine", "chinois": "Chine",
     "japon": "Japon", "japonais": "Japon",
     "corée": "Corée du Sud", "coree": "Corée du Sud", "korea": "Corée du Sud",
@@ -151,10 +152,22 @@ def extract_country(text: str) -> str:
                 return country
 
     t_lower = text.lower()
+    if "(m/w/d)" in t_lower or "(w/m/d)" in t_lower or "azubiyo" in t_lower or "ausbildung.de" in t_lower:
+        return "Allemagne"
     for key, country in COUNTRIES_MAP.items():
         if re.search(rf"\b{re.escape(key)}\b", t_lower):
             return country
     return "International"
+
+
+def extract_city(text: str) -> Optional[str]:
+    """Extrait la ville si un code postal allemand (ex: 59075 Hamm) est présent."""
+    if not text:
+        return None
+    m = re.search(r"\b\d{5}\s+([A-ZÄÖÜ][a-zäöüß-]+(?:\s+[A-ZÄÖÜ][a-zäöüß-]+)?)", text)
+    if m:
+        return m.group(1).strip()
+    return None
 
 
 def is_deadline_estimated(deadline_text: Optional[str]) -> bool:
@@ -384,6 +397,18 @@ class SupabaseBourseImporter:
         formation_meta = normalize_formation_meta(enriched.get("formation_meta")) if opp_type == "formation" else {}
         emploi_meta = normalize_emploi_meta(enriched.get("emploi_meta")) if opp_type == "emploi" else {}
 
+        # Extraire la ville si absente dans formation_meta
+        if opp_type == "formation" and not formation_meta.get("ville"):
+            detected_city = extract_city(" ".join(part for part in (candidate.title, candidate.snippet) if part))
+            if detected_city:
+                formation_meta["ville"] = detected_city
+
+        # Cohérence dates : ne jamais placer date_limite après dateDebut
+        date_debut = formation_meta.get("dateDebut") if opp_type == "formation" else None
+        if isinstance(date_debut, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_debut):
+            if date_limite > date_debut:
+                date_limite = date_debut
+
         organisme = enriched.get("organisme") or (
             candidate.domain_type if candidate.domain_type != "Autre" else "Organisme Officiel"
         )
@@ -410,7 +435,7 @@ class SupabaseBourseImporter:
             "organisme": organisme,
             "pays": pays,
             "continent": extract_continent(pays),
-            "region": enriched.get("region") or None,
+            "region": enriched.get("region") or formation_meta.get("ville") or emploi_meta.get("ville") or None,
             "description": description_text,
             "montant": enriched.get("montant", ""),
             "type_financement": type_financement,
