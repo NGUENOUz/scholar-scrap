@@ -202,6 +202,8 @@ Règles de rédaction des champs :
   - "langueRequise" : langue(s) exigée(s) si fournie(s), sinon null.
   - "dateDebut" : date de prise de poste si fournie, sinon null.
   - "postesDisponibles" : nombre entier de postes si mentionné, sinon null.
+  - "emailCandidature" : adresse email officielle où envoyer le dossier (CV/LM) si l'annonce demande de postuler par email (ex: "recrutement@entreprise.com"), sinon null.
+  - "objetCandidature" : objet exact demandé pour l'email de candidature s'il est précisé dans l'annonce, sinon null.
 - "date_limite_detectee" : date limite clairement présente dans le contexte (YYYY-MM-DD ou textuel), sinon null.
 
 Retourne UNIQUEMENT un objet JSON valide, sans balises markdown (pas de ```json), avec cette structure exacte :
@@ -229,7 +231,9 @@ Retourne UNIQUEMENT un objet JSON valide, sans balises markdown (pas de ```json)
     "experienceRequise": null,
     "langueRequise": null,
     "dateDebut": null,
-    "postesDisponibles": null
+    "postesDisponibles": null,
+    "emailCandidature": null,
+    "objetCandidature": null
   }},
   "date_limite_detectee": null
 }}"""

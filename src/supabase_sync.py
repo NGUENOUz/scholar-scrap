@@ -421,6 +421,16 @@ class SupabaseBourseImporter:
         formation_meta = normalize_formation_meta(enriched.get("formation_meta")) if opp_type == "formation" else {}
         emploi_meta = normalize_emploi_meta(enriched.get("emploi_meta")) if opp_type == "emploi" else {}
 
+        # Si aucun lien web officiel n'est trouvé mais qu'un email de candidature est détecté, l'utiliser en mailto:
+        if not official_url and opp_type == "emploi":
+            email_cand = emploi_meta.get("emailCandidature")
+            if isinstance(email_cand, str) and "@" in email_cand:
+                clean_email = email_cand.replace("mailto:", "").strip().lower()
+                official_url = f"mailto:{clean_email}"
+        elif official_url and official_url.lower().startswith("mailto:") and opp_type == "emploi":
+            if not emploi_meta.get("emailCandidature"):
+                emploi_meta["emailCandidature"] = official_url[7:].split("?")[0].strip().lower()
+
         # Extraire la ville si absente dans formation_meta
         if opp_type == "formation" and not formation_meta.get("ville"):
             detected_city = extract_city(" ".join(part for part in (candidate.title, candidate.snippet) if part))

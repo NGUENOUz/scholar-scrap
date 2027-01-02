@@ -467,8 +467,8 @@ async def enrich_incomplete_drafts(limit: int = 20):
             title = draft.get("titre") or "Bourse sans titre"
             official_link = draft.get("lien_officiel")
             print(f"\n[{index}/{len(drafts)}] {title}")
-            if not official_link:
-                print("   ⏭️ Aucun lien officiel, fiche ignorée.")
+            if not official_link or official_link.lower().startswith("mailto:"):
+                print("   ⏭️ Lien email direct ou absent, scraping HTTP ignoré.")
                 continue
 
             page = await scraper.scrape(official_link)

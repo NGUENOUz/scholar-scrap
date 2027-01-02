@@ -87,6 +87,8 @@ EMPLOI_META_FIELDS = (
     "langueRequise",
     "dateDebut",
     "postesDisponibles",
+    "emailCandidature",
+    "objetCandidature",
 )
 
 

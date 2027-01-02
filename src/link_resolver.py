@@ -6,12 +6,17 @@ en éliminant tout lien renvoyant vers un concurrent ou un réseau social.
 """
 
 import logging
+import re
 from urllib.parse import urljoin, urlparse
 from typing import Optional
 import requests
 from bs4 import BeautifulSoup
 
 logger = logging.getLogger("LinkResolver")
+
+EMAIL_REGEX = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+IGNORED_EMAIL_PREFIXES = ("noreply", "no-reply", "donotreply", "webmaster", "privacy", "abuse", "support", "newsletter")
+RECRUITMENT_EMAIL_HINTS = ("recrut", "recruit", "rh", "hr", "jobs", "job", "career", "carriere", "emploi", "candidat", "talent", "stage", "apply", "info", "contact", "direction")
 
 IGNORED_DOMAINS = {
     "facebook.com", "fb.com", "twitter.com", "x.com", "instagram.com",
@@ -69,6 +74,54 @@ def _is_domain_or_subdomain(host: str, domain: str) -> bool:
 
 def _is_aggregator(host: str) -> bool:
     return any(_is_domain_or_subdomain(host, domain) for domain in AGGREGATOR_DOMAINS)
+
+
+def extract_application_email(soup: BeautifulSoup, article_host: str = "") -> str:
+    """
+    Extrait une adresse email de candidature (mailto: ou texte de l'annonce)
+    en excluant les adresses appartenant au site agrégateur ou génériques techniques.
+    """
+    candidates = []
+
+    # 1. Liens mailto: explicites (priorité haute)
+    for a in soup.find_all("a", href=True):
+        href = a["href"].strip()
+        if href.lower().startswith("mailto:"):
+            email = href[7:].split("?")[0].strip().lower()
+            if EMAIL_REGEX.fullmatch(email):
+                candidates.append((20, email))
+
+    # 2. Emails dans le texte de la page
+    page_text = soup.get_text(" ", strip=True)
+    for match in EMAIL_REGEX.findall(page_text):
+        email = match.strip().lower()
+        candidates.append((10, email))
+
+    scored = {}
+    for base_score, email in candidates:
+        local_part, _, domain = email.partition("@")
+        if not domain or "." not in domain:
+            continue
+        if any(local_part.startswith(p) for p in IGNORED_EMAIL_PREFIXES):
+            continue
+        if article_host and _is_domain_or_subdomain(domain, article_host):
+            continue
+        if _is_aggregator(domain) or any(_is_domain_or_subdomain(domain, d) for d in IGNORED_DOMAINS):
+            continue
+        if domain.endswith((".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")):
+            continue
+
+        score = base_score
+        if any(h in local_part for h in RECRUITMENT_EMAIL_HINTS):
+            score += 10
+        if score > scored.get(email, -1):
+            scored[email] = score
+
+    if not scored:
+        return ""
+
+    best_email = max(scored.items(), key=lambda x: x[1])[0]
+    return f"mailto:{best_email}"
 
 
 def resolve_official_link(
@@ -136,6 +189,12 @@ def resolve_official_link(
                 top_link = candidates[0][1]
                 logger.info("Lien officiel résolu pour %s -> %s", article_url, top_link)
                 return top_link
+
+            # Si aucun portail web externe, vérifier si la candidature se fait par email
+            mailto_link = extract_application_email(soup, article_host)
+            if mailto_link:
+                logger.info("Email de candidature résolu pour %s -> %s", article_url, mailto_link)
+                return mailto_link
 
     except Exception as e:
         logger.warning("Erreur lors de la résolution du lien officiel pour %s : %s", article_url, e)
