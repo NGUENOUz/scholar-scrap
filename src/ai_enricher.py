@@ -99,12 +99,14 @@ Voici les INFORMATIONS VÉRIFIÉES SUR LE TERRAIN que tu dois STRICTEMENT RESPEC
 - Contexte extrait de la page source : {context_text}
 
 IMPORTANT - DIRECTIVES D'EXCELLENCE :
-1. Ne JAMAIS modifier le pays d'accueil ni la date limite vérifiée ci-dessus.
+1. Ne JAMAIS modifier la date limite vérifiée ci-dessus. Pour le pays d'accueil : s'il vaut "International" ou est vague, identifie IMPÉRATIVEMENT le vrai pays d'accueil en français depuis le contexte/l'URL dans "pays_detecte" (ne renvoie "International" que si la formation est réellement multi-pays ou 100% en ligne).
 2. N'invente aucun montant, critère, durée, coût ou financement : appuie-toi en priorité sur les faits du contexte, et complète intelligemment avec des éléments réalistes du type de formation décrit.
 3. RÈGLE D'OR : les listes (criteres, avantages, couverture, documents_requis, processus, filieres) ne doivent JAMAIS être vides. Fournis pour chacune 3 à 4 éléments précis et professionnels.
-4. Rédige TOUT en FRANÇAIS soigné, clair et valorisant pour les candidats.
+4. Rédige TOUT en FRANÇAIS soigné, clair et valorisant pour les candidats — Y COMPRIS le titre dans "titre_fr" (traduis le titre en français naturel tout en conservant les noms propres/sigles officiels comme Ausbildung, DAAD, etc.).
 
 Règles de rédaction des champs :
+- "titre_fr" : titre clair, naturel et professionnel EN FRANÇAIS (ne laisse jamais un titre en anglais ou allemand non traduit, sauf les noms propres d'organismes/programmes).
+- "pays_detecte" : nom exact du pays d'accueil en français (ex: "Allemagne", "France", "Canada", "Sénégal", "Suisse"), ou "International" uniquement si multi-pays / 100% en ligne.
 - "description" : 3 à 4 phrases présentant l'organisme formateur, la formation, le profil recherché et les débouchés.
 - "organisme" : nom officiel et précis de l'organisme, de l'entreprise ou du centre de formation.
 - "montant" : rémunération ou coût de la formation s'il apparaît dans le contexte ; sinon indique une formulation prudente cohérente avec formation_meta (ex: "Formation non rémunérée", "Frais de formation non précisés").
@@ -133,6 +135,8 @@ Règles de rédaction des champs :
 
 Retourne UNIQUEMENT un objet JSON valide, sans balises markdown (pas de ```json), avec cette structure exacte :
 {{
+  "titre_fr": "Titre exact traduit et rédigé en français",
+  "pays_detecte": "Allemagne",
   "organisme": "Nom officiel de l'organisme ou centre de formation",
   "description": "Description détaillée et engageante de 3 à 4 phrases...",
   "montant": "Rémunération ou coût indicatif",
@@ -172,12 +176,14 @@ Voici les INFORMATIONS VÉRIFIÉES SUR LE TERRAIN que tu dois STRICTEMENT RESPEC
 - Contexte extrait de la page source : {context_text}
 
 IMPORTANT - DIRECTIVES D'EXCELLENCE :
-1. Ne JAMAIS modifier le pays d'accueil ni la date limite vérifiée ci-dessus.
+1. Ne JAMAIS modifier la date limite vérifiée ci-dessus. Pour le pays d'accueil : s'il vaut "International" ou est vague, identifie IMPÉRATIVEMENT le vrai pays du poste en français depuis le contexte/l'URL/la ville dans "pays_detecte" (ne renvoie "International" que si le poste est 100% télétravail mondial sans pays fixe).
 2. N'invente aucun montant, critère, salaire, avantage ou expérience : appuie-toi en priorité sur les faits du contexte, et complète intelligemment sans inventer de chiffres.
 3. RÈGLE D'OR : les listes (criteres, avantages, couverture, documents_requis, processus, filieres) ne doivent JAMAIS être vides. Fournis pour chacune 3 à 4 éléments précis et professionnels.
-4. Rédige TOUT en FRANÇAIS soigné, clair et valorisant pour les candidats.
+4. Rédige TOUT en FRANÇAIS soigné, clair et valorisant pour les candidats — Y COMPRIS le titre du poste dans "titre_fr".
 
 Règles de rédaction des champs :
+- "titre_fr" : intitulé du poste clair et naturel EN FRANÇAIS (traduis si le titre source est en anglais, en gardant les noms d'entreprises/ONG officiels).
+- "pays_detecte" : nom exact du pays du poste en français (ex: "Sénégal", "Côte d'Ivoire", "Cameroun", "Bénin", "Canada", "France", "Suisse"), ou "International" uniquement si 100% remote mondial.
 - "description" : 3 à 4 phrases présentant l'employeur, le poste, les missions et le profil recherché.
 - "organisme" : nom officiel de l'entreprise ou de l'organisation qui recrute.
 - "montant" : salaire ou rémunération s'il apparaît dans le contexte, sinon "" (ne pas inventer).
@@ -208,6 +214,8 @@ Règles de rédaction des champs :
 
 Retourne UNIQUEMENT un objet JSON valide, sans balises markdown (pas de ```json), avec cette structure exacte :
 {{
+  "titre_fr": "Intitulé du poste en français",
+  "pays_detecte": "Sénégal",
   "organisme": "Nom officiel de l'entreprise",
   "description": "Description détaillée et engageante de 3 à 4 phrases...",
   "montant": "Salaire indicatif si mentionné",
@@ -249,12 +257,14 @@ Voici les INFORMATIONS VÉRIFIÉES SUR LE TERRAIN que tu dois STRICTEMENT RESPEC
 - Contexte extrait de la page source : {context_text}
 
 IMPORTANT - DIRECTIVES D'EXCELLENCE :
-1. Ne JAMAIS modifier le pays d'accueil ni la date limite vérifiée ci-dessus.
+1. Ne JAMAIS modifier la date limite vérifiée ci-dessus. Pour le pays d'accueil : s'il vaut "International" ou est vague, identifie IMPÉRATIVEMENT le vrai pays d'accueil en français depuis le contexte/l'université/l'URL dans "pays_detecte" (ne renvoie "International" que si le programme couvre réellement plusieurs pays ou est 100% en ligne).
 2. N'invente aucun montant, critère farfelu ou mensonger : appuie-toi en priorité sur les faits du contexte, et complète intelligemment avec ton expertise approfondie des bourses universitaires internationales et des standards académiques pour fournir une fiche complète, dense et attractive.
 3. RÈGLE D'OR : Les listes (criteres, avantages, couverture, documents_requis, processus, filieres) ne doivent JAMAIS être vides. Fournis pour chacune 3 à 4 éléments précis, professionnels et réalistes.
-4. Rédige TOUT en FRANÇAIS soigné, clair, direct et valorisant pour les étudiants et chercheurs.
+4. Rédige TOUT en FRANÇAIS soigné, clair, direct et valorisant pour les étudiants et chercheurs — Y COMPRIS le titre du programme dans "titre_fr".
 
 Règles de rédaction des champs :
+- "titre_fr" : titre clair, fidèle et naturel EN FRANÇAIS (traduis le titre s'il est en anglais, ex: "Bourse d'études DAAD EPOS en Allemagne" au lieu de "DAAD EPOS Scholarships in Germany", tout en gardant les noms propres d'universités et programmes célèbres).
+- "pays_detecte" : nom exact du pays d'accueil en français (ex: "Allemagne", "Royaume-Uni", "États-Unis", "Canada", "Suisse", "Japon", "Pays-Bas"), ou "International" uniquement si le programme est réellement multi-pays / mondial.
 - "description" : 3 à 4 phrases denses et percutantes. Présente l'organisme hôte, les objectifs du programme, le profil recherché et les opportunités académiques et professionnelles offertes.
 - "organisme" : Le nom officiel et précis de l'université, institut, fondation ou ministère (ex: 'Alexander von Humboldt Institute for Internet and Society', 'Politecnico di Milano', 'Consortium Erasmus Mundus').
 - "montant" : Précise le montant exact s'il apparaît dans le contexte (ex: '5 000 €', '10 000 €/an', '1 000 €/mois'), ou résume la prise en charge (ex: 'Exonération complète des frais de scolarité et allocation de subsistance').
@@ -271,6 +281,8 @@ Règles de rédaction des champs :
 
 Retourne UNIQUEMENT un objet JSON valide, sans balises markdown (pas de ```json), avec cette structure exacte :
 {{
+  "titre_fr": "Titre clair et naturel en français",
+  "pays_detecte": "Allemagne",
   "organisme": "Nom officiel de l'organisme ou université",
   "description": "Description détaillée et engageante de 3 à 4 phrases...",
   "montant": "Montant indicatif ou prise en charge",
@@ -418,6 +430,17 @@ Retourne UNIQUEMENT un objet JSON valide, sans balises markdown (pas de ```json)
                 data["niveau_etudes"] = valid_niveaux if valid_niveaux else default_niveau
             else:
                 data["niveau_etudes"] = default_niveau
+
+            # Nettoyer titre_fr et pays_detecte
+            if isinstance(data.get("titre_fr"), str):
+                data["titre_fr"] = data["titre_fr"].strip()
+            else:
+                data.pop("titre_fr", None)
+
+            if isinstance(data.get("pays_detecte"), str):
+                data["pays_detecte"] = data["pays_detecte"].strip()
+            else:
+                data.pop("pays_detecte", None)
 
             # Garantir les listes
             for field in ["domaine_etudes", "criteres", "avantages", "couverture", "documents_requis", "processus", "filieres"]:

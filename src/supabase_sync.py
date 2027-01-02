@@ -27,59 +27,154 @@ from src.opportunities import (
 
 logger = logging.getLogger("SupabaseSync")
 
-# Détection heuristique de pays courants (le pays explicitement étiqueté est prioritaire)
+# Détection heuristique de pays courants (FR + EN, le pays explicitement étiqueté est prioritaire)
 COUNTRIES_MAP = {
-    "afrique du sud": "Afrique du Sud",
-    "côte d'ivoire": "Côte d'Ivoire", "cote d'ivoire": "Côte d'Ivoire",
-    "arabie saoudite": "Arabie saoudite",
-    "états-unis": "États-Unis", "etats-unis": "États-Unis", "usa": "États-Unis",
+    "afrique du sud": "Afrique du Sud", "south africa": "Afrique du Sud",
+    "algérie": "Algérie", "algerie": "Algérie", "algeria": "Algérie",
+    "côte d'ivoire": "Côte d'Ivoire", "cote d'ivoire": "Côte d'Ivoire", "ivory coast": "Côte d'Ivoire", "ivoirien": "Côte d'Ivoire",
+    "arabie saoudite": "Arabie saoudite", "saudi arabia": "Arabie saoudite",
+    "émirats arabes unis": "Émirats arabes unis", "emirats arabes unis": "Émirats arabes unis", "united arab emirates": "Émirats arabes unis", "uae": "Émirats arabes unis",
+    "états-unis": "États-Unis", "etats-unis": "États-Unis", "united states": "États-Unis", "usa": "États-Unis", "u.s.a": "États-Unis",
     "américain": "États-Unis", "americain": "États-Unis",
-    "royaume-uni": "Royaume-Uni", "angleterre": "Royaume-Uni", "britannique": "Royaume-Uni", "uk": "Royaume-Uni",
-    "pays-bas": "Pays-Bas", "pays bas": "Pays-Bas",
-    "nouvelle-zélande": "Nouvelle-Zélande", "nouvelle-zelande": "Nouvelle-Zélande",
+    "royaume-uni": "Royaume-Uni", "royaume uni": "Royaume-Uni", "united kingdom": "Royaume-Uni", "angleterre": "Royaume-Uni", "england": "Royaume-Uni", "scotland": "Royaume-Uni", "écosse": "Royaume-Uni", "britannique": "Royaume-Uni", "british": "Royaume-Uni", "uk": "Royaume-Uni",
+    "pays-bas": "Pays-Bas", "pays bas": "Pays-Bas", "netherlands": "Pays-Bas", "holland": "Pays-Bas", "hollande": "Pays-Bas", "dutch": "Pays-Bas",
+    "nouvelle-zélande": "Nouvelle-Zélande", "nouvelle-zelande": "Nouvelle-Zélande", "new zealand": "Nouvelle-Zélande",
     "france": "France", "français": "France", "francais": "France",
-    "suisse": "Suisse", "canada": "Canada", "canadien": "Canada",
+    "suisse": "Suisse", "switzerland": "Suisse", "swiss": "Suisse",
+    "canada": "Canada", "canadien": "Canada", "canadian": "Canada", "québec": "Canada", "quebec": "Canada",
     "allemagne": "Allemagne", "allemand": "Allemagne", "deutschland": "Allemagne",
-    "germany": "Allemagne", "ausbildung": "Allemagne", "berufsausbildung": "Allemagne",
-    "chine": "Chine", "chinois": "Chine",
-    "japon": "Japon", "japonais": "Japon",
-    "corée": "Corée du Sud", "coree": "Corée du Sud", "korea": "Corée du Sud",
-    "turquie": "Turquie", "turc": "Turquie",
-    "italie": "Italie", "italien": "Italie",
-    "espagne": "Espagne", "espagnol": "Espagne",
-    "belgique": "Belgique", "belge": "Belgique",
-    "finlande": "Finlande", "finlandais": "Finlande",
-    "roumanie": "Roumanie", "roumain": "Roumanie",
-    "maroc": "Maroc", "marocain": "Maroc",
-    "slovaquie": "Slovaquie",
-    "autriche": "Autriche", "autrichien": "Autriche",
-    "oman": "Oman", "singapour": "Singapour", "malaisie": "Malaisie",
-    "australie": "Australie", "australien": "Australie",
-    "bénin": "Bénin", "benin": "Bénin",
-    "brésil": "Brésil", "bresil": "Brésil",
-    "bulgarie": "Bulgarie",
-    "burkina": "Burkina Faso",
-    "colombie": "Colombie",
-    "danemark": "Danemark",
-    "ghana": "Ghana", "ghanéen": "Ghana",
-    "irlande": "Irlande", "irlandais": "Irlande",
-    "kenya": "Kenya", "kénya": "Kenya",
-    "maurice": "Maurice", "mauricien": "Maurice",
-    "nigeria": "Nigeria", "nigérian": "Nigeria",
-    "ouganda": "Ouganda",
+    "germany": "Allemagne", "german": "Allemagne", "ausbildung": "Allemagne", "berufsausbildung": "Allemagne", "daad": "Allemagne",
+    "chine": "Chine", "chinois": "Chine", "china": "Chine", "chinese": "Chine",
+    "japon": "Japon", "japonais": "Japon", "japan": "Japon", "japanese": "Japon", "mext": "Japon",
+    "corée du sud": "Corée du Sud", "coree du sud": "Corée du Sud", "corée": "Corée du Sud", "coree": "Corée du Sud", "south korea": "Corée du Sud", "korea": "Corée du Sud", "korean": "Corée du Sud",
+    "turquie": "Turquie", "turc": "Turquie", "turkey": "Turquie", "türkiye": "Turquie", "turkiye": "Turquie",
+    "italie": "Italie", "italien": "Italie", "italy": "Italie", "italian": "Italie",
+    "espagne": "Espagne", "espagnol": "Espagne", "spain": "Espagne", "spanish": "Espagne",
+    "belgique": "Belgique", "belge": "Belgique", "belgium": "Belgique", "belgian": "Belgique",
+    "luxembourg": "Luxembourg",
+    "finlande": "Finlande", "finlandais": "Finlande", "finland": "Finlande", "finnish": "Finlande",
+    "norvège": "Norvège", "norvege": "Norvège", "norway": "Norvège", "norwegian": "Norvège",
+    "pologne": "Pologne", "poland": "Pologne", "polish": "Pologne",
+    "hongrie": "Hongrie", "hungary": "Hongrie", "hungarian": "Hongrie", "stipendium hungaricum": "Hongrie",
+    "grèce": "Grèce", "grece": "Grèce", "greece": "Grèce",
+    "roumanie": "Roumanie", "roumain": "Roumanie", "romania": "Roumanie",
+    "maroc": "Maroc", "marocain": "Maroc", "morocco": "Maroc",
+    "tunisie": "Tunisie", "tunisien": "Tunisie", "tunisia": "Tunisie",
+    "slovaquie": "Slovaquie", "slovakia": "Slovaquie",
+    "autriche": "Autriche", "autrichien": "Autriche", "austria": "Autriche", "austrian": "Autriche",
+    "oman": "Oman",
+    "singapour": "Singapour", "singapore": "Singapour",
+    "malaisie": "Malaisie", "malaysia": "Malaisie",
+    "indonésie": "Indonésie", "indonesie": "Indonésie", "indonesia": "Indonésie",
+    "taïwan": "Taïwan", "taiwan": "Taïwan",
+    "hong kong": "Hong Kong",
+    "australie": "Australie", "australien": "Australie", "australia": "Australie", "australian": "Australie",
+    "bénin": "Bénin", "benin": "Bénin", "béninois": "Bénin", "beninois": "Bénin",
+    "cameroun": "Cameroun", "cameroon": "Cameroun", "camerounais": "Cameroun",
+    "brésil": "Brésil", "bresil": "Brésil", "brazil": "Brésil",
+    "mexique": "Mexique", "mexico": "Mexique",
+    "argentine": "Argentine", "argentina": "Argentine",
+    "chili": "Chili", "chile": "Chili",
+    "bulgarie": "Bulgarie", "bulgaria": "Bulgarie",
+    "burkina faso": "Burkina Faso", "burkina": "Burkina Faso",
+    "mali": "Mali", "malien": "Mali",
+    "niger": "Niger",
+    "tchad": "Tchad", "chad": "Tchad",
+    "gabon": "Gabon", "gabonais": "Gabon",
+    "congo": "République du Congo", "rdc": "RD Congo", "république démocratique du congo": "RD Congo", "democratic republic of the congo": "RD Congo",
+    "madagascar": "Madagascar",
+    "éthiopie": "Éthiopie", "ethiopie": "Éthiopie", "ethiopia": "Éthiopie",
+    "tanzanie": "Tanzanie", "tanzania": "Tanzanie",
+    "colombie": "Colombie", "colombia": "Colombie",
+    "danemark": "Danemark", "denmark": "Danemark", "danish": "Danemark",
+    "ghana": "Ghana", "ghanéen": "Ghana", "ghanaian": "Ghana",
+    "irlande": "Irlande", "irlandais": "Irlande", "ireland": "Irlande", "irish": "Irlande",
+    "kenya": "Kenya", "kénya": "Kenya", "kenyan": "Kenya",
+    "maurice": "Maurice", "mauricien": "Maurice", "mauritius": "Maurice",
+    "nigeria": "Nigeria", "nigérian": "Nigeria", "nigerian": "Nigeria",
+    "ouganda": "Ouganda", "uganda": "Ouganda",
     "pakistan": "Pakistan", "pakistanais": "Pakistan",
-    "portugal": "Portugal", "portugais": "Portugal",
+    "portugal": "Portugal", "portugais": "Portugal", "portuguese": "Portugal",
     "qatar": "Qatar",
-    "russie": "Russie", "russe": "Russie",
-    "rwanda": "Rwanda",
-    "sénégal": "Sénégal", "senegal": "Sénégal", "sénégalais": "Sénégal",
-    "suède": "Suède", "suede": "Suède", "suédois": "Suède",
-    "tchéquie": "Tchéquie", "republique tcheque": "Tchéquie",
-    "thaïlande": "Thaïlande", "thailande": "Thaïlande",
+    "russie": "Russie", "russe": "Russie", "russia": "Russie", "russian": "Russie",
+    "rwanda": "Rwanda", "rwandais": "Rwanda",
+    "sénégal": "Sénégal", "senegal": "Sénégal", "sénégalais": "Sénégal", "senegalese": "Sénégal",
+    "suède": "Suède", "suede": "Suède", "suédois": "Suède", "sweden": "Suède", "swedish": "Suède",
+    "tchéquie": "Tchéquie", "republique tcheque": "Tchéquie", "république tchèque": "Tchéquie", "czech republic": "Tchéquie", "czechia": "Tchéquie",
+    "thaïlande": "Thaïlande", "thailande": "Thaïlande", "thailand": "Thaïlande",
     "togo": "Togo", "togolais": "Togo",
-    "égypte": "Égypte", "egypte": "Égypte",
-    "inde": "Inde", "indien": "Inde",
+    "égypte": "Égypte", "egypte": "Égypte", "egypt": "Égypte",
+    "inde": "Inde", "indien": "Inde", "india": "Inde",
     "vietnam": "Vietnam",
+    "estonie": "Estonie", "estonia": "Estonie",
+    "islande": "Islande", "iceland": "Islande",
+    "malte": "Malte", "malta": "Malte",
+    "chypre": "Chypre", "cyprus": "Chypre",
+}
+
+CITY_TO_COUNTRY = {
+    "paris": "France", "lyon": "France", "marseille": "France", "toulouse": "France", "bordeaux": "France", "strasbourg": "France", "lille": "France",
+    "berlin": "Allemagne", "munich": "Allemagne", "münchen": "Allemagne", "hamburg": "Allemagne", "hambourg": "Allemagne", "frankfurt": "Allemagne", "francfort": "Allemagne", "stuttgart": "Allemagne", "cologne": "Allemagne", "köln": "Allemagne", "heidelberg": "Allemagne", "bonn": "Allemagne", "dresden": "Allemagne", "leipzig": "Allemagne",
+    "zurich": "Suisse", "zürich": "Suisse", "genève": "Suisse", "geneve": "Suisse", "geneva": "Suisse", "lausanne": "Suisse", "berne": "Suisse", "bâle": "Suisse", "basel": "Suisse",
+    "bruxelles": "Belgique", "brussels": "Belgique", "liège": "Belgique", "louvain": "Belgique", "gand": "Belgique", "ghent": "Belgique", "anvers": "Belgique",
+    "london": "Royaume-Uni", "londres": "Royaume-Uni", "oxford": "Royaume-Uni", "cambridge": "Royaume-Uni", "manchester": "Royaume-Uni", "edinburgh": "Royaume-Uni", "édimbourg": "Royaume-Uni", "glasgow": "Royaume-Uni",
+    "toronto": "Canada", "montréal": "Canada", "montreal": "Canada", "ottawa": "Canada", "vancouver": "Canada", "calgary": "Canada", "laval": "Canada",
+    "new york": "États-Unis", "boston": "États-Unis", "washington": "États-Unis", "chicago": "États-Unis", "san francisco": "États-Unis", "los angeles": "États-Unis", "harvard": "États-Unis", "stanford": "États-Unis", "mit": "États-Unis", "yale": "États-Unis",
+    "amsterdam": "Pays-Bas", "rotterdam": "Pays-Bas", "utrecht": "Pays-Bas", "delft": "Pays-Bas", "leiden": "Pays-Bas", "eindhoven": "Pays-Bas",
+    "rome": "Italie", "roma": "Italie", "milan": "Italie", "milano": "Italie", "bologne": "Italie", "bologna": "Italie", "turin": "Italie", "padoue": "Italie", "padova": "Italie",
+    "madrid": "Espagne", "barcelone": "Espagne", "barcelona": "Espagne", "valence": "Espagne", "séville": "Espagne",
+    "vienne": "Autriche", "vienna": "Autriche", "wien": "Autriche",
+    "stockholm": "Suède", "uppsala": "Suède", "lund": "Suède", "gothenburg": "Suède",
+    "oslo": "Norvège", "bergen": "Norvège",
+    "copenhague": "Danemark", "copenhagen": "Danemark", "aarhus": "Danemark",
+    "helsinki": "Finlande",
+    "dublin": "Irlande",
+    "lisbonne": "Portugal", "lisbon": "Portugal", "porto": "Portugal",
+    "budapest": "Hongrie",
+    "varsovie": "Pologne", "warsaw": "Pologne", "cracovie": "Pologne",
+    "prague": "Tchéquie",
+    "tokyo": "Japon", "kyoto": "Japon", "osaka": "Japon",
+    "séoul": "Corée du Sud", "seoul": "Corée du Sud", "busan": "Corée du Sud",
+    "pékin": "Chine", "beijing": "Chine", "shanghai": "Chine", "shenzhen": "Chine",
+    "sydney": "Australie", "melbourne": "Australie", "brisbane": "Australie", "canberra": "Australie",
+    "auckland": "Nouvelle-Zélande", "wellington": "Nouvelle-Zélande",
+    "dakar": "Sénégal", "thiès": "Sénégal", "saint-louis": "Sénégal",
+    "abidjan": "Côte d'Ivoire", "yamoussoukro": "Côte d'Ivoire", "bouaké": "Côte d'Ivoire",
+    "cotonou": "Bénin", "porto-novo": "Bénin", "parakou": "Bénin", "abomey-calavi": "Bénin",
+    "yaoundé": "Cameroun", "yaounde": "Cameroun", "douala": "Cameroun", "bafoussam": "Cameroun", "garoua": "Cameroun",
+    "lomé": "Togo", "lome": "Togo",
+    "ouagadougou": "Burkina Faso", "bobo-dioulasso": "Burkina Faso",
+    "bamako": "Mali",
+    "niamey": "Niger",
+    "n'djamena": "Tchad", "ndjamena": "Tchad",
+    "libreville": "Gabon",
+    "kinshasa": "RD Congo", "lubumbashi": "RD Congo",
+    "brazzaville": "République du Congo", "pointe-noire": "République du Congo",
+    "kigali": "Rwanda",
+    "nairobi": "Kenya",
+    "accra": "Ghana",
+    "lagos": "Nigeria", "abuja": "Nigeria",
+    "johannesburg": "Afrique du Sud", "cape town": "Afrique du Sud", "pretoria": "Afrique du Sud",
+    "casablanca": "Maroc", "rabat": "Maroc", "marrakech": "Maroc",
+    "tunis": "Tunisie",
+    "alger": "Algérie",
+    "doha": "Qatar",
+    "dubaï": "Émirats arabes unis", "dubai": "Émirats arabes unis", "abu dhabi": "Émirats arabes unis",
+    "riyad": "Arabie saoudite", "riyadh": "Arabie saoudite", "jeddah": "Arabie saoudite",
+}
+
+TLD_TO_COUNTRY = {
+    ".de": "Allemagne", ".fr": "France", ".ch": "Suisse", ".be": "Belgique",
+    ".uk": "Royaume-Uni", ".ca": "Canada", ".nl": "Pays-Bas", ".it": "Italie",
+    ".es": "Espagne", ".se": "Suède", ".no": "Norvège", ".dk": "Danemark",
+    ".fi": "Finlande", ".at": "Autriche", ".ie": "Irlande", ".pt": "Portugal",
+    ".pl": "Pologne", ".hu": "Hongrie", ".cz": "Tchéquie", ".jp": "Japon",
+    ".kr": "Corée du Sud", ".cn": "Chine", ".au": "Australie", ".nz": "Nouvelle-Zélande",
+    ".sn": "Sénégal", ".ci": "Côte d'Ivoire", ".cm": "Cameroun", ".bj": "Bénin",
+    ".tg": "Togo", ".bf": "Burkina Faso", ".ml": "Mali", ".ga": "Gabon",
+    ".rw": "Rwanda", ".ke": "Kenya", ".gh": "Ghana", ".ng": "Nigeria",
+    ".za": "Afrique du Sud", ".ma": "Maroc", ".tn": "Tunisie", ".dz": "Algérie",
+    ".sg": "Singapour", ".my": "Malaisie", ".qa": "Qatar", ".ae": "Émirats arabes unis",
 }
 
 COUNTRY_LABEL_PATTERN = re.compile(
@@ -134,29 +229,67 @@ def slugify(text: str) -> str:
     return slug[:80] if slug else "bourse-decouverte"
 
 
-def extract_country(text: str) -> str:
-    """
-    Détecte le pays hôte.
-    Priorité au libellé explicite « Pays d'accueil : ... » (le plus fiable),
-    puis balayage des noms de pays connus dans le texte.
-    """
-    if not text:
+def normalize_country_name(value: Optional[str]) -> str:
+    """Normalise un nom de pays (FR ou EN) vers le libellé français canonique."""
+    if not value or not isinstance(value, str):
         return "International"
+    clean = value.strip(" .,-–/")
+    if not clean or clean.lower() in ("international", "monde", "worldwide", "global", "en ligne", "online", "remote", "non précisé", "null", "none"):
+        return "International"
+    lower = clean.lower()
+    if lower in COUNTRIES_MAP:
+        return COUNTRIES_MAP[lower]
+    for key, country in COUNTRIES_MAP.items():
+        if re.search(rf"\b{re.escape(key)}\b", lower):
+            return country
+    for city, country in CITY_TO_COUNTRY.items():
+        if re.search(rf"\b{re.escape(city)}\b", lower):
+            return country
+    return clean
 
-    label = COUNTRY_LABEL_PATTERN.search(text)
-    if label:
-        label_text = re.split(r"[,;(\-–/]", label.group(1))[0].strip(" .")
-        label_lower = label_text.lower()
+
+def extract_country(text: str, url: str = "") -> str:
+    """
+    Détecte le pays hôte :
+    1) Libellé explicite « Pays d'accueil : ... »
+    2) Noms de pays FR/EN dans le texte
+    3) Villes / universités emblématiques
+    4) Extension de domaine pays de l'URL officielle (.sn, .de, .ca, .ac.uk, etc.)
+    """
+    if text:
+        label = COUNTRY_LABEL_PATTERN.search(text)
+        if label:
+            label_text = re.split(r"[,;(\-–/]", label.group(1))[0].strip(" .")
+            label_lower = label_text.lower()
+            for key, country in COUNTRIES_MAP.items():
+                if re.search(rf"\b{re.escape(key)}\b", label_lower):
+                    return country
+
+        t_lower = text.lower()
+        if "(m/w/d)" in t_lower or "(w/m/d)" in t_lower or "azubiyo" in t_lower or "ausbildung.de" in t_lower:
+            return "Allemagne"
         for key, country in COUNTRIES_MAP.items():
-            if re.search(rf"\b{re.escape(key)}\b", label_lower):
+            if re.search(rf"\b{re.escape(key)}\b", t_lower):
+                return country
+        for city, country in CITY_TO_COUNTRY.items():
+            if re.search(rf"\b{re.escape(city)}\b", t_lower):
                 return country
 
-    t_lower = text.lower()
-    if "(m/w/d)" in t_lower or "(w/m/d)" in t_lower or "azubiyo" in t_lower or "ausbildung.de" in t_lower:
-        return "Allemagne"
-    for key, country in COUNTRIES_MAP.items():
-        if re.search(rf"\b{re.escape(key)}\b", t_lower):
-            return country
+    if url and isinstance(url, str):
+        u_lower = url.lower()
+        # Extraire le hostname (ou domaine email après @)
+        host = ""
+        if u_lower.startswith("mailto:"):
+            host = u_lower.split("@")[-1].split("?")[0]
+        else:
+            m = re.search(r"https?://([^/]+)", u_lower)
+            if m:
+                host = m.group(1).split(":")[0]
+        if host:
+            for tld, country in TLD_TO_COUNTRY.items():
+                if host.endswith(tld):
+                    return country
+
     return "International"
 
 
@@ -404,22 +537,43 @@ class SupabaseBourseImporter:
             logger.warning("Supabase non connecté (SUPABASE_SERVICE_ROLE_KEY manquante). Import sauté.")
             return None
 
-        # Données de vérité terrain verrouillées
-        base_slug = slugify(candidate.title)
-        pays = extract_country(
-            " ".join(
-                part for part in (candidate.title, candidate.snippet, candidate.source_details) if part
-            )
-        )
-        date_limite = format_sql_date(candidate.deadline)
-        is_estimated = is_deadline_estimated(candidate.deadline)
-
         # Récupération des champs IA ou valeurs par défaut
         enriched = enriched_data or {}
         opp_type = normalize_opportunity_type(candidate.opportunity_type)
 
+        # Titre en français si fourni par l'enrichisseur IA, tout en gardant raw_slug pour le dédoublonnage
+        raw_slug = slugify(candidate.title)
+        final_title = (enriched.get("titre_fr") or "").strip() if isinstance(enriched.get("titre_fr"), str) else ""
+        if not final_title or len(final_title) < 5:
+            final_title = candidate.title
+        base_slug = slugify(final_title)
+
         formation_meta = normalize_formation_meta(enriched.get("formation_meta")) if opp_type == "formation" else {}
         emploi_meta = normalize_emploi_meta(enriched.get("emploi_meta")) if opp_type == "emploi" else {}
+
+        # Détection multi-signaux du pays d'accueil (évite "International" par défaut)
+        pays = extract_country(
+            " ".join(
+                part for part in (
+                    candidate.title,
+                    final_title,
+                    candidate.snippet,
+                    candidate.source_details,
+                    enriched.get("organisme"),
+                    enriched.get("description"),
+                    formation_meta.get("ville"),
+                    emploi_meta.get("ville"),
+                ) if isinstance(part, str) and part
+            ),
+            url=official_url or candidate.url or ""
+        )
+        if pays == "International" and enriched.get("pays_detecte"):
+            ai_country = normalize_country_name(enriched.get("pays_detecte"))
+            if ai_country != "International":
+                pays = ai_country
+
+        date_limite = format_sql_date(candidate.deadline)
+        is_estimated = is_deadline_estimated(candidate.deadline)
 
         # Si aucun lien web officiel n'est trouvé mais qu'un email de candidature est détecté, l'utiliser en mailto:
         if not official_url and opp_type == "emploi":
@@ -465,7 +619,7 @@ class SupabaseBourseImporter:
 
         payload = {
             "slug": base_slug,
-            "titre": candidate.title,
+            "titre": final_title,
             "organisme": organisme,
             "pays": pays,
             "continent": extract_continent(pays),
@@ -495,10 +649,11 @@ class SupabaseBourseImporter:
             # 0. Vérifier la mémoire anti-retour (corbeille / rejetées par l'admin)
             try:
                 now_iso = datetime.now().isoformat()
+                slugs_to_check = list({s for s in (base_slug, raw_slug) if s})
                 rej = (
                     self.client.table("rejected_opportunities")
                     .select("id")
-                    .eq("slug", base_slug)
+                    .in_("slug", slugs_to_check)
                     .gt("expires_at", now_iso)
                     .limit(1)
                     .execute()
@@ -519,7 +674,8 @@ class SupabaseBourseImporter:
                 pass
 
             # 1. Vérifier si existant par slug (inclut aussi les offres en corbeille deleted_at != null)
-            existing = self.client.table("bourses").select("id, is_active, titre, deleted_at").eq("slug", base_slug).execute()
+            slugs_to_check = list({s for s in (base_slug, raw_slug) if s})
+            existing = self.client.table("bourses").select("id, is_active, titre, deleted_at").in_("slug", slugs_to_check).execute()
             # 2. Si non trouvé par slug, vérifier par lien officiel
             if not existing.data and official_url:
                 existing = self.client.table("bourses").select("id, is_active, titre, deleted_at").eq("lien_officiel", official_url).execute()
