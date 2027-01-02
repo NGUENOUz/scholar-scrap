@@ -353,6 +353,30 @@ class SupabaseBourseImporter:
                     else:
                         result["draft_titles"].append(title)
 
+            # Charger aussi la corbeille / mémoire anti-retour (rejected_opportunities)
+            # pour ne JAMAIS ré-insérer une opportunité supprimée par l'admin.
+            try:
+                now_iso = datetime.now().isoformat()
+                rej_resp = (
+                    self.client.table("rejected_opportunities")
+                    .select("slug, lien_officiel, titre")
+                    .gt("expires_at", now_iso)
+                    .limit(5000)
+                    .execute()
+                )
+                for rej in (rej_resp.data or []):
+                    r_url = normalize_url(rej.get("lien_officiel") or "")
+                    r_slug = (rej.get("slug") or "").strip()
+                    r_title = (rej.get("titre") or "").strip()
+                    if r_url:
+                        result["draft_urls"].add(r_url)
+                    if r_slug:
+                        result["draft_slugs"].add(r_slug)
+                    if r_title:
+                        result["draft_titles"].append(r_title)
+            except Exception:
+                pass
+
             logger.info(
                 "Supabase identifiants chargés : %d bourses publiées, %d brouillons.",
                 len(result["published_titles"]),
@@ -458,15 +482,44 @@ class SupabaseBourseImporter:
             payload["emploi_meta"] = emploi_meta or None
 
         try:
-            # 1. Vérifier si existant par slug
-            existing = self.client.table("bourses").select("id, is_active, titre").eq("slug", base_slug).execute()
+            # 0. Vérifier la mémoire anti-retour (corbeille / rejetées par l'admin)
+            try:
+                now_iso = datetime.now().isoformat()
+                rej = (
+                    self.client.table("rejected_opportunities")
+                    .select("id")
+                    .eq("slug", base_slug)
+                    .gt("expires_at", now_iso)
+                    .limit(1)
+                    .execute()
+                )
+                if not rej.data and official_url:
+                    rej = (
+                        self.client.table("rejected_opportunities")
+                        .select("id")
+                        .eq("lien_officiel", official_url)
+                        .gt("expires_at", now_iso)
+                        .limit(1)
+                        .execute()
+                    )
+                if rej.data:
+                    logger.info("Opportunité '%s' présente en corbeille / rejetée. Insertion ignorée.", candidate.title)
+                    return None
+            except Exception:
+                pass
+
+            # 1. Vérifier si existant par slug (inclut aussi les offres en corbeille deleted_at != null)
+            existing = self.client.table("bourses").select("id, is_active, titre, deleted_at").eq("slug", base_slug).execute()
             # 2. Si non trouvé par slug, vérifier par lien officiel
             if not existing.data and official_url:
-                existing = self.client.table("bourses").select("id, is_active, titre").eq("lien_officiel", official_url).execute()
+                existing = self.client.table("bourses").select("id, is_active, titre, deleted_at").eq("lien_officiel", official_url).execute()
 
             if existing.data:
                 existing_row = existing.data[0]
                 bourse_id = existing_row["id"]
+                if existing_row.get("deleted_at"):
+                    logger.info("Opportunité '%s' dans la corbeille (ID: %s). Insertion ignorée.", candidate.title, bourse_id)
+                    return None
                 # SÉCURITÉ ABSOLUE : Si déjà active/publiée, interdiction formelle d'y toucher !
                 if existing_row.get("is_active"):
                     logger.info("Bourse '%s' déjà PUBLIÉE sur DrenoLearn (ID: %s). Insertion ignorée.", candidate.title, bourse_id)
